@@ -21,6 +21,7 @@ public class Mcq {
         public int ans;
         public boolean ok;       // ilk denemede doğru mu
         public boolean answered;
+        public int conf = -1;     // 0 tahmin, 1 biraz emin, 2 çok emin (sadece sınav modunda)
     }
 
     public interface Done {
@@ -51,18 +52,22 @@ public class Mcq {
      * @param feedback    her cevaptan sonra doğru/yanlış göster
      * @param repeatWrong yanlışları sonda bir kez daha sor
      */
+    public static void run(MainActivity a, LinearLayout host, List<Q> qs, boolean feedback, boolean repeatWrong, Done done) {
+        run(a, host, qs, feedback, repeatWrong, false, done);
+    }
+
     public static void run(final MainActivity a, final LinearLayout host, final List<Q> qs, final boolean feedback,
-                           final boolean repeatWrong, final Done done) {
+                           final boolean repeatWrong, final boolean confidence, final Done done) {
         final List<Q> queue = new ArrayList<>(qs);
         final int[] pos = {0};
         final int[] xp = {0};
         final List<Q> retried = new ArrayList<>();
-        step(a, host, qs, queue, pos, xp, retried, feedback, repeatWrong, done);
+        step(a, host, qs, queue, pos, xp, retried, feedback, repeatWrong, confidence, done);
     }
 
     static void step(final MainActivity a, final LinearLayout host, final List<Q> all, final List<Q> queue,
                      final int[] pos, final int[] xp, final List<Q> retried, final boolean feedback,
-                     final boolean repeatWrong, final Done done) {
+                     final boolean repeatWrong, final boolean confidence, final Done done) {
         host.removeAllViews();
         if (pos[0] >= queue.size()) {
             int correct = 0;
@@ -105,9 +110,26 @@ public class Mcq {
                     queue.add(q);
                     retried.add(q);
                 }
+                if (!feedback && confidence) {
+                    b.setBackground(Ui.round(a, Ui.ACC, 12));
+                    fb.addView(Ui.tv(a, "Bu cevaptan ne kadar eminsin?", 14, Ui.WARN, true));
+                    String[] cl = {"🤔 Tahmin ettim", "🙂 Biraz eminim", "😎 Çok eminim"};
+                    for (int ci = 0; ci < 3; ci++) {
+                        final int cv = ci;
+                        Button cb = Ui.btn(a, cl[ci], Ui.CARD2, x -> {
+                            q.conf = cv;
+                            pos[0]++;
+                            step(a, host, all, queue, pos, xp, retried, feedback, repeatWrong, confidence, done);
+                        });
+                        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+                        cp.topMargin = Ui.dp(a, 6);
+                        fb.addView(cb, cp);
+                    }
+                    return;
+                }
                 if (!feedback) {
                     pos[0]++;
-                    step(a, host, all, queue, pos, xp, retried, feedback, repeatWrong, done);
+                    step(a, host, all, queue, pos, xp, retried, feedback, repeatWrong, confidence, done);
                     return;
                 }
                 for (int k = 0; k < bs.size(); k++) {
@@ -127,7 +149,7 @@ public class Mcq {
                 }
                 Button next = Ui.btn(a, "Devam →", Ui.ACC, x -> {
                     pos[0]++;
-                    step(a, host, all, queue, pos, xp, retried, feedback, repeatWrong, done);
+                    step(a, host, all, queue, pos, xp, retried, feedback, repeatWrong, confidence, done);
                 });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                 lp.topMargin = Ui.dp(a, 8);

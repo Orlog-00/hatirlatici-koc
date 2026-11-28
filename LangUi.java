@@ -12,31 +12,38 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Yabancı dil sekmesi: gerçekçi 5 bölümlü seviye sınavı (dilbilgisi, okuma, dinleme, yazma, konuşma), yol haritası,
- * Duolingo tarzı dilbilgisi dersleri, seviyeye uygun SADECE hedef dilde sohbet ve kalıcı geçmiş.
+ * Yabancı dil sekmesi. Ana sayfa "öğrendiğim diller" listesidir; her dilin kendi bölümü vardır:
+ * seviye sınavı + yol haritası, dilbilgisi dersleri (sesli/yazılı/sık hatalar) ve seviye sınavı,
+ * en çok kullanılan kelimeler ve cümleler, hedef dilde sohbet, geçmiş.
  */
 public class LangUi {
     static final String[] NAMES = {"İngilizce", "Almanca", "Fransızca", "İspanyolca", "İtalyanca", "Rusça", "Japonca", "Korece", "Arapça"};
     static final String[] EN = {"English", "German", "French", "Spanish", "Italian", "Russian", "Japanese", "Korean", "Arabic"};
     static final String[] TAGS = {"en-US", "de-DE", "fr-FR", "es-ES", "it-IT", "ru-RU", "ja-JP", "ko-KR", "ar-SA"};
     static final String[] LV = {"A1", "A2", "B1", "B2", "C1", "C2"};
-    static final String TESTS = "lang_tests", CHATS = "lang_chats", LESSONS = "lang_lessons";
+    static final String TESTS = "lang_tests", CHATS = "lang_chats", LESSONS = "lang_lessons", ACTIVE = "lang_active", VOCAB = "lang_vocab";
 
     static final String[][] TOPICS = {
             {"Kişi zamirleri ve 'olmak' fiili", "Sayılar, saat ve tarihler", "Şimdiki zaman (temel fiil çekimi)",
-                    "Tanımlık / artikel yapısı", "Çoğul isimler", "Olumsuz cümle kurma", "Soru cümleleri", "Sahiplik ve 'sahip olmak'"},
+                    "Tanımlık / artikel yapısı", "Çoğul isimler", "Olumsuz cümle kurma", "Soru cümleleri", "Sahiplik ve 'sahip olmak'",
+                    "Selamlaşma ve tanışma kalıpları", "Renkler, aile ve günlük eşyalar", "Basit emir cümleleri", "Var / yok yapısı ve yer bildirme"},
             {"Geçmiş zaman (basit)", "Gelecek zaman ve planlar", "Karşılaştırma ve üstünlük", "Sıklık zarfları ve günlük rutin",
-                    "Yardımcı / modal fiiller (yapabilmek, zorunda olmak)", "Edatlar ve yer-yön tarifi", "Sayılabilir-sayılamayan ve miktar", "Temel bağlaçlar"},
+                    "Yardımcı / modal fiiller (yapabilmek, zorunda olmak)", "Edatlar ve yer-yön tarifi", "Sayılabilir-sayılamayan ve miktar", "Temel bağlaçlar",
+                    "Şimdiki zamanın sürekli hali", "Zamir çeşitleri (nesne, iyelik)", "Alışveriş ve sipariş kalıpları", "Davet, öneri ve rica cümleleri"},
             {"Geçmişin şimdiyle ilişkisi (perfect yapıları)", "Geçmiş zamanların farkları", "Şart cümleleri (gerçek ve varsayımsal)",
-                    "Edilgen çatı", "Dolaylı anlatım", "İlgi (bağıl) cümleleri", "Fiil + mastar / fiil + isim-fiil kalıpları", "Deyimsel / ayrılabilen fiil öbekleri"},
+                    "Edilgen çatı", "Dolaylı anlatım", "İlgi (bağıl) cümleleri", "Fiil + mastar / fiil + isim-fiil kalıpları", "Deyimsel / ayrılabilen fiil öbekleri",
+                    "Soru ekleri ve dolaylı sorular", "Zarflar ve sıfat sıralaması", "Tavsiye, zorunluluk ve olasılık", "Bağlaçlarla uzun cümle kurma"},
             {"Karma şart cümleleri", "Edilgenin ileri kullanımı", "Gelecekte tamamlanmış ve sürmekte zamanlar", "Bağlayıcılar ve akademik geçişler",
-                    "Sıfat / zarf yapıları ve vurgu", "Dilek ve varsayım kipleri", "Dolaylı sorular", "Anlatı zamanları"},
+                    "Sıfat / zarf yapıları ve vurgu", "Dilek ve varsayım kipleri", "Dolaylı sorular", "Anlatı zamanları",
+                    "Kısaltılmış yan cümleler", "Kalıplaşmış ifadeler ve kolokasyonlar", "Tartışma ve görüş bildirme dili", "Resmî yazışma (e-posta, dilekçe)"},
             {"Devrik yapılar ve vurgu", "Resmî ve yazılı üslup", "Kalıp ifadeler ve deyimler", "Karmaşık yan cümleler",
-                    "Soyut ve akademik ifadeler", "Modal ile çıkarım nüansları", "Eksiltili ve kısaltılmış yapılar", "Konuşma dili / resmî dil farkı"}
+                    "Soyut ve akademik ifadeler", "Modal ile çıkarım nüansları", "Eksiltili ve kısaltılmış yapılar", "Konuşma dili / resmî dil farkı",
+                    "İroni, abartı ve ima dili", "Akademik makale yapısı", "Haber ve medya dili", "İleri düzey bağlaç ve geçişler"}
     };
 
     // ------------------------------------------------------------ veri
@@ -88,21 +95,147 @@ public class LangUi {
         return 0;
     }
 
-    // ------------------------------------------------------------ ana sayfa
+    static boolean isActive(MainActivity a, int lang) {
+        JSONArray ar = Store.arr(a, ACTIVE);
+        for (int i = 0; i < ar.length(); i++) {
+            JSONObject o = ar.optJSONObject(i);
+            if (o != null && o.optInt("lang", -1) == lang) return true;
+        }
+        return false;
+    }
+
+    static void activate(MainActivity a, int lang) {
+        if (isActive(a, lang)) return;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("lang", lang);
+            o.put("started", System.currentTimeMillis());
+            append(a, ACTIVE, o);
+        } catch (Exception e) {
+            // yoksay
+        }
+    }
+
+    static void deactivate(MainActivity a, int lang) {
+        JSONArray ar = Store.arr(a, ACTIVE);
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < ar.length(); i++) {
+            JSONObject o = ar.optJSONObject(i);
+            if (o != null && o.optInt("lang", -1) != lang) out.put(o);
+        }
+        Store.putArr(a, ACTIVE, out);
+    }
+
+    static void saveLesson(MainActivity a, int lang, String lv, String topic, int correct, int total, int xp) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("id", UUID.randomUUID().toString());
+            o.put("lang", lang);
+            o.put("level", lv);
+            o.put("topic", topic);
+            o.put("ts", System.currentTimeMillis());
+            o.put("correct", correct);
+            o.put("total", total);
+            o.put("xp", xp);
+            append(a, LESSONS, o);
+        } catch (Exception e) {
+            a.toast("Sonuç kaydedilemedi.");
+        }
+    }
+
+    static String norm(String s) {
+        return s == null ? "" : s.toLowerCase().replaceAll("[^\\p{L}\\p{N}\\s]", "").replaceAll("\\s+", " ").trim();
+    }
+
+    // ------------------------------------------------------------ ana sayfa: öğrendiğim diller
 
     public static void show(final MainActivity a) {
-        final int lang = sel(a);
-        LinearLayout pg = a.pageCol("Yabancı Dil", null);
+        LinearLayout pg = a.pageCol("Dillerim", null);
+        JSONArray ar = Store.arr(a, ACTIVE);
+        pg.addView(Ui.tv(a, "Öğrenmeye başladığın diller burada. Birine dokununca o dilin bölümü (sınav, yol haritası, dilbilgisi, kelimeler, sohbet) açılır. Yeni dil için sağ alttaki +.", 13, Ui.SUB, false));
+        if (ar.length() == 0) {
+            LinearLayout e = Ui.card(a);
+            e.setPadding(Ui.dp(a, 14), Ui.dp(a, 14), Ui.dp(a, 14), Ui.dp(a, 14));
+            e.addView(Ui.tv(a, "Henüz dil eklemedin", 17, Color.WHITE, true));
+            e.addView(Ui.tv(a, "+ tuşuna dokun, dilini seç, seviye belirleme sınavına gir ve sonucu kaydedip öğrenmeye başla.", 14, Ui.SUB, false));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.dp(a, 12);
+            pg.addView(e, lp);
+        }
+        for (int i = 0; i < ar.length(); i++) {
+            JSONObject o = ar.optJSONObject(i);
+            if (o == null) continue;
+            final int lang = o.optInt("lang");
+            LinearLayout c = Ui.card(a);
+            LinearLayout r = Ui.row(a);
+            TextView badge = Ui.tv(a, level(a, lang), 22, Color.WHITE, true);
+            badge.setBackground(Ui.round(a, Ui.ACC, 12));
+            badge.setPadding(Ui.dp(a, 14), Ui.dp(a, 8), Ui.dp(a, 14), Ui.dp(a, 8));
+            r.addView(badge);
+            LinearLayout tx = Ui.col(a);
+            tx.setPadding(Ui.dp(a, 12), 0, 0, 0);
+            tx.addView(Ui.tv(a, NAMES[lang], 18, Color.WHITE, true));
+            tx.addView(Ui.tv(a, "⭐ " + xp(a, lang) + " puan · " + list(a, LESSONS, lang).size() + " ders · başladın: " + Ui.fmtShort(o.optLong("started")), 12, Ui.SUB, false));
+            r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
+            r.addView(Ui.tv(a, "›", 26, Ui.SUB, true));
+            c.addView(r);
+            c.setOnClickListener(v -> {
+                Store.put(a, "lang_sel", String.valueOf(lang));
+                workspace(a);
+            });
+            Ui.add(pg, c);
+        }
+        a.showFab("+", () -> addLang(a));
+    }
 
-        pg.addView(Ui.label(a, "ÖĞRENDİĞİN DİL"));
-        Ui.add(pg, Ui.spin(a, NAMES, lang, i -> {
-            Store.put(a, "lang_sel", String.valueOf(i));
-            show(a);
+    // ------------------------------------------------------------ yeni dil ekle
+
+    static void addLang(final MainActivity a) {
+        LinearLayout pg = a.pageCol("Yeni dil ekle", () -> show(a));
+        final List<Integer> free = new ArrayList<>();
+        for (int i = 0; i < NAMES.length; i++) if (!isActive(a, i)) free.add(i);
+        if (free.isEmpty()) {
+            pg.addView(Ui.tv(a, "Listedeki tüm dilleri zaten ekledin.", 15, Ui.TXT, false));
+            return;
+        }
+        String[] names = new String[free.size()];
+        for (int i = 0; i < names.length; i++) names[i] = NAMES[free.get(i)];
+        final int[] pick = {0};
+        pg.addView(Ui.label(a, "HANGİ DİLİ ÖĞRENECEKSİN?"));
+        Ui.add(pg, Ui.spin(a, names, 0, i -> pick[0] = i));
+
+        LinearLayout c = Ui.card(a);
+        c.addView(Ui.tv(a, "1) Seviyeni belirle", 16, Color.WHITE, true));
+        c.addView(Ui.tv(a, "30 soruluk dilbilgisi/kelime + okuma + dinleme + yazma + konuşma sınavı. Sonunda seviyen (örn. A2) ve yol haritan çıkar; "
+                + "beğenirsen kaydedip bu dili öğrenmeye başlarsın.", 13, Ui.SUB, false));
+        Ui.add(pg, c);
+        Ui.add(pg, Ui.btn(a, "📝 Seviye belirleme sınavına gir", Ui.ACC, v -> {
+            Store.put(a, "lang_sel", String.valueOf(free.get(pick[0])));
+            examIntro(a);
         }));
+        LinearLayout c2 = Ui.card(a);
+        c2.addView(Ui.tv(a, "Ya da seviyeni kendin seç", 16, Color.WHITE, true));
+        final int[] lv = {0};
+        c2.addView(Ui.spin(a, LV, 0, i -> lv[0] = i));
+        Ui.add(pg, c2);
+        Ui.add(pg, Ui.btn(a, "Bu seviyeyle başla", 0xFF047857, v -> {
+            int lang = free.get(pick[0]);
+            Store.put(a, "lang_manual_" + lang, LV[lv[0]]);
+            Store.put(a, "lang_sel", String.valueOf(lang));
+            activate(a, lang);
+            workspace(a);
+        }));
+    }
+
+    // ------------------------------------------------------------ bir dilin bölümü
+
+    static void workspace(final MainActivity a) {
+        final int lang = sel(a);
+        LinearLayout pg = a.pageCol(NAMES[lang], () -> show(a));
+        String lv = level(a, lang);
+        JSONObject t = latestTest(a, lang);
 
         LinearLayout lc = Ui.card(a);
-        JSONObject t = latestTest(a, lang);
-        String lv = level(a, lang);
         LinearLayout lr = Ui.row(a);
         TextView badge = Ui.tv(a, lv, 28, Color.WHITE, true);
         badge.setBackground(Ui.round(a, Ui.ACC, 14));
@@ -110,27 +243,54 @@ public class LangUi {
         lr.addView(badge);
         LinearLayout lt = Ui.col(a);
         lt.setPadding(Ui.dp(a, 12), 0, 0, 0);
-        lt.addView(Ui.tv(a, NAMES[lang] + " seviyen", 15, Color.WHITE, true));
-        lt.addView(Ui.tv(a, t != null ? "Sınavla belirlendi: " + Ui.fmt(t.optLong("ts"))
-                : "Henüz sınav yapmadın. Şimdilik bu seviye varsayılıyor.", 12, Ui.SUB, false));
+        lt.addView(Ui.tv(a, "Şu anki seviyen", 15, Color.WHITE, true));
+        lt.addView(Ui.tv(a, t != null ? "Sınavla belirlendi: " + Ui.fmt(t.optLong("ts")) : "Seviyeni elle seçtin; sınavla doğrulayabilirsin.", 12, Ui.SUB, false));
         lt.addView(Ui.tv(a, "⭐ " + xp(a, lang) + " puan · " + list(a, LESSONS, lang).size() + " ders", 12, Ui.WARN, false));
         lr.addView(lt, new LinearLayout.LayoutParams(0, -2, 1f));
         lc.addView(lr);
-        if (t == null) {
-            TextView ml = Ui.tv(a, "Ya da seviyeni elle seç:", 12, Ui.SUB, false);
-            ml.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 4));
-            lc.addView(ml);
-            lc.addView(Ui.spin(a, LV, lvIdx(lv), i -> Store.put(a, "lang_manual_" + lang, LV[i])));
-        }
         Ui.add(pg, lc);
 
-        Ui.add(pg, Ui.btn(a, "📝 Seviye belirleme sınavı (5 bölüm)", Ui.ACC, v -> examIntro(a)));
+        pg.addView(Ui.label(a, "SEVİYE VE YOL HARİTASI"));
         Ui.add(pg, Ui.btn(a, "🗺 Yol haritam ve zayıf yönlerim", 0xFF0E7490, v -> roadmap(a)));
-        Ui.add(pg, Ui.btn(a, "📚 Dilbilgisi dersleri (puanlı)", 0xFF047857, v -> lessonList(a, lvIdx(level(a, lang)))));
-        Ui.add(pg, Ui.btn(a, "💬 " + NAMES[lang] + " konuşma sohbeti (sadece " + NAMES[lang] + ")", 0xFFB45309, v -> scenarios(a)));
+        Ui.add(pg, Ui.btn(a, "📝 Seviye belirleme sınavını (tekrar) çöz", Ui.CARD2, v -> examIntro(a)));
+
+        pg.addView(Ui.label(a, "DİLBİLGİSİ"));
+        Ui.add(pg, Ui.btn(a, "📚 Konu anlatımı, örnekler ve alıştırmalar", 0xFF047857, v -> lessonList(a, lvIdx(level(a, lang)))));
+        Ui.add(pg, Ui.btn(a, "🎯 İstediğin seviyede sınav (15 soru)", Ui.CARD2, v -> levelExam(a)));
+
+        pg.addView(Ui.label(a, "KELİMELER VE CÜMLELER"));
+        Ui.add(pg, Ui.btn(a, "🔤 En çok kullanılan kelimeler ve cümleler", 0xFF7C3AED, v -> vocabHome(a, lvIdx(level(a, lang)))));
+
+        pg.addView(Ui.label(a, "KONUŞMA"));
+        final boolean[] supported = {true};
+        final android.widget.Button chat = Ui.btn(a, "💬 " + NAMES[lang] + " sohbet (sadece " + NAMES[lang] + ")", 0xFFB45309, null);
+        chat.setOnClickListener(v -> {
+            if (!supported[0]) {
+                a.toast("Bu dilde konuşma sohbeti bu telefonda desteklenmiyor (" + NAMES[lang]
+                        + " için sesli okuma verisi yok). Telefon Ayarları > Metin okuma bölümünden dil verisini indirebilirsin.");
+                return;
+            }
+            scenarios(a);
+        });
+        Ui.add(pg, chat);
+        a.ttsSupports(TAGS[lang], ok -> {
+            if (!ok) {
+                supported[0] = false;
+                chat.setAlpha(0.45f);
+                chat.setText("💬 " + NAMES[lang] + " sohbet · bu telefonda desteklenmiyor");
+            }
+        });
+
+        pg.addView(Ui.label(a, "KAYITLAR"));
         Ui.add(pg, Ui.btn(a, "🕘 Geçmiş: sınavlar, dersler, sohbetler", Ui.CARD2, v -> history(a)));
-        pg.addView(Ui.tv(a, "Tüm sınav sonuçların, derslerin ve sohbetlerin tarih/saatle kalıcı saklanır. "
-                + "Yapay zekâ için Ayarlar > Yapay zekâ'dan API anahtarı gerekir. Model: " + (a.key().isEmpty() ? "—" : a.modelLabel()), 12, Ui.SUB, false));
+        Ui.add(pg, Ui.btn(a, "Bu dili listemden kaldır", 0xFF7F1D1D, v -> new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Listeden kaldırılsın mı?")
+                .setMessage(NAMES[lang] + " ana listenden kalkar. Sınav, ders ve sohbet kayıtların silinmez; dili tekrar eklersen geri gelir.")
+                .setPositiveButton("Kaldır", (d, w) -> {
+                    deactivate(a, lang);
+                    show(a);
+                })
+                .setNegativeButton("Vazgeç", null).show()));
     }
 
     // ------------------------------------------------------------ seviye sınavı
@@ -139,11 +299,20 @@ public class LangUi {
         int lang;
         String est = "A1";
         String gr = "";
+        String confNote = "";
         int rdC, rdT, liC, liT;
         String writing = "";
         List<String> wrong = new ArrayList<>();
         List<String[]> speak = new ArrayList<>();
+        List<Mcq.Q> gq = new ArrayList<>();
         JSONObject pack;
+    }
+
+    static Runnable exitTo(final MainActivity a) {
+        return () -> {
+            if (isActive(a, sel(a))) workspace(a);
+            else addLang(a);
+        };
     }
 
     static LinearLayout examPage(final MainActivity a, String title) {
@@ -153,25 +322,26 @@ public class LangUi {
                 .setPositiveButton("Çık", (d, w) -> {
                     a.stopListen();
                     a.stopSpeak();
-                    show(a);
+                    exitTo(a).run();
                 })
                 .setNegativeButton("Devam et", null).show());
     }
 
     static void examIntro(final MainActivity a) {
         final int lang = sel(a);
-        LinearLayout pg = a.pageCol(NAMES[lang] + " seviye sınavı", () -> show(a));
+        LinearLayout pg = a.pageCol(NAMES[lang] + " seviye sınavı", exitTo(a));
         LinearLayout c = Ui.card(a);
         c.addView(Ui.tv(a, "Gerçek sınav gibi 5 bölüm", 17, Color.WHITE, true));
-        c.addView(Ui.tv(a, "1) Dilbilgisi ve kelime (15 soru, A1'den C1'e kolaydan zora)\n"
+        c.addView(Ui.tv(a, "1) Dilbilgisi ve kelime (30 soru, A1'den C1'e kolaydan zora)\n"
                 + "2) Okuma anlama (metin + sorular)\n"
                 + "3) Dinleme (metni sesli dinlersin, soruları cevaplarsın)\n"
                 + "4) Yazma (kısa bir kompozisyon)\n"
                 + "5) Konuşma (3 soruyu sesli cevaplarsın)\n\n"
+                + "Her soruda cevabını seçtikten sonra \"ne kadar eminsin?\" diye sorulur (tahmin / biraz emin / çok emin). "
+                + "Şans eseri bildiğin ile gerçekten bildiğin ayrılır; seviyen buna göre daha doğru çıkar.\n\n"
                 + "İlk bölümdeki başarına göre diğer bölümler seviyene uyarlanır. Sonunda genel seviyen (A1–C2), "
                 + "bölüm puanların, hata yaptığın yerler ve haftalık yol haritan çıkarılır ve kalıcı saklanır.\n\n"
-                + "Süre: yaklaşık 20-30 dk. Sessiz bir yerde, kulaklık ve mikrofon izniyle çöz. Çıkarsan ilerleme kaybolur.\n"
-                + "Konuşmada telefon konuşmanı yazıya çevirir; yanlış duyduğu yeri düzeltebilirsin.", 14, Ui.TXT, false));
+                + "Süre: yaklaşık 30-40 dk. Sessiz bir yerde, mikrofon izniyle çöz. Çıkarsan ilerleme kaybolur.", 14, Ui.TXT, false));
         Ui.add(pg, c);
         Ui.add(pg, Ui.btn(a, "Sınava başla", Ui.ACC, v -> {
             if (a.key().isEmpty()) {
@@ -180,48 +350,66 @@ public class LangUi {
             }
             Ex ex = new Ex();
             ex.lang = lang;
-            examGrammar(a, ex);
+            examGrammar(a, ex, 1);
         }));
     }
 
     static final String EXAMINER = "You are an expert CEFR language examiner. Output ONLY valid JSON, no markdown, no commentary.";
 
-    static void examGrammar(final MainActivity a, final Ex ex) {
-        String user = "Create a placement test for learners of " + EN[ex.lang] + ". Write exactly 15 multiple-choice questions: "
-                + "3 each for CEFR levels A1, A2, B1, B2, C1 in that order (easy to hard), mixing grammar and vocabulary. "
-                + "Questions and options must be in " + EN[ex.lang] + " (e.g. sentences with a blank ___ or short direct questions). "
+    static void examGrammar(final MainActivity a, final Ex ex, final int part) {
+        String user = "Create part " + part + " of 2 of a placement test for learners of " + EN[ex.lang] + ". Write exactly 15 multiple-choice questions: "
+                + "3 each for CEFR levels A1, A2, B1, B2, C1 in that order (easy to hard), mixing grammar and vocabulary"
+                + (part == 2 ? " (use DIFFERENT topics and words than a typical first set: prepositions, word order, tenses, collocations, false friends, articles)" : "")
+                + ". Questions and options must be in " + EN[ex.lang] + " (e.g. sentences with a blank ___ or short direct questions). "
                 + "Exactly 4 options, exactly one correct. 'answer' is the 0-based index of the correct option. "
                 + "'explain' is a one-sentence explanation in Turkish. JSON: "
                 + "{\"questions\":[{\"level\":\"A1\",\"q\":\"...\",\"options\":[\"..\",\"..\",\"..\",\"..\"],\"answer\":0,\"explain\":\"...\"}]}";
-        a.aiJson(EXAMINER, user, 5000, "Sınav hazırlanıyor… (15-40 sn)", (o, err) -> {
+        a.aiJson(EXAMINER, user, 5000, "Sınav hazırlanıyor… (" + part + "/2)", (o, err) -> {
             List<Mcq.Q> qs = o == null ? new ArrayList<>() : Mcq.parse(o.optJSONArray("questions"));
             if (qs.size() < 8) {
                 if (err == null) a.toast("Sorular hazırlanamadı, tekrar dene.");
-                show(a);
+                exitTo(a).run();
                 return;
             }
-            LinearLayout pg = examPage(a, "Bölüm 1/5 · Dilbilgisi ve kelime");
-            LinearLayout host = Ui.col(a);
-            pg.addView(host);
-            Mcq.run(a, host, qs, false, false, (all, correct, xp) -> {
-                int[] c = new int[5];
-                int[] n = new int[5];
-                StringBuilder sb = new StringBuilder();
-                for (Mcq.Q q : all) {
-                    int li = Math.min(4, lvIdx(q.level));
-                    n[li]++;
-                    if (q.ok) c[li]++;
-                    else ex.wrong.add("[" + q.level + "] " + q.q + " | doğru: " + q.opts[q.ans]);
+            ex.gq.addAll(qs);
+            if (part == 1) examGrammar(a, ex, 2);
+            else examGrammarRun(a, ex);
+        });
+    }
+
+    static void examGrammarRun(final MainActivity a, final Ex ex) {
+        LinearLayout pg = examPage(a, "Bölüm 1/5 · Dilbilgisi ve kelime");
+        pg.addView(Ui.tv(a, ex.gq.size() + " soru. Her cevaptan sonra ne kadar emin olduğunu işaretle.", 12, Ui.SUB, false));
+        LinearLayout host = Ui.col(a);
+        pg.addView(host);
+        Mcq.run(a, host, ex.gq, false, false, true, (all, correct, xp) -> {
+            double[] wsum = new double[5];
+            int[] n = new int[5];
+            int overWrong = 0;
+            int guessRight = 0;
+            double[] cw = {0.5, 0.85, 1.0};
+            for (Mcq.Q q : all) {
+                int li = Math.min(4, lvIdx(q.level));
+                n[li]++;
+                int cf = Math.max(0, Math.min(2, q.conf));
+                if (q.ok) {
+                    wsum[li] += cw[cf];
+                    if (cf == 0) guessRight++;
+                } else {
+                    ex.wrong.add("[" + q.level + "] " + q.q + " | doğru: " + q.opts[q.ans] + " | emin olma: " + cf + "/2");
+                    if (cf == 2) overWrong++;
                 }
-                int run = 0;
-                for (int i = 0; i < 5; i++) {
-                    sb.append(LV[i]).append(": ").append(c[i]).append("/").append(n[i]).append("  ");
-                    if (n[i] > 0 && c[i] * 3 >= n[i] * 2 && run == i) run++;
-                }
-                ex.gr = sb.toString().trim() + " (toplam " + correct + "/" + all.size() + ")";
-                ex.est = LV[Math.max(0, Math.min(4, run == 0 ? 0 : run - 1))];
-                examPack(a, ex);
-            });
+            }
+            StringBuilder sb = new StringBuilder();
+            int run = 0;
+            for (int i = 0; i < 5; i++) {
+                sb.append(LV[i]).append(": ").append(String.format("%.1f", wsum[i])).append("/").append(n[i]).append("  ");
+                if (n[i] > 0 && wsum[i] >= n[i] * 0.62 && run == i) run++;
+            }
+            ex.gr = sb.toString().trim() + " (doğru " + correct + "/" + all.size() + ", ağırlıklı)";
+            ex.confNote = "Confident-but-wrong answers: " + overWrong + "; correct answers marked as guesses: " + guessRight;
+            ex.est = LV[Math.max(0, Math.min(4, run == 0 ? 0 : run - 1))];
+            examPack(a, ex);
         });
     }
 
@@ -236,7 +424,7 @@ public class LangUi {
         a.aiJson(EXAMINER, user, 6000, "Okuma, dinleme, yazma ve konuşma bölümleri hazırlanıyor…", (o, err) -> {
             if (o == null || o.optJSONObject("reading") == null || o.optJSONObject("listening") == null) {
                 if (err == null) a.toast("Bölümler hazırlanamadı, tekrar dene.");
-                show(a);
+                exitTo(a).run();
                 return;
             }
             ex.pack = o;
@@ -261,7 +449,7 @@ public class LangUi {
             examListening(a, ex);
             return;
         }
-        Mcq.run(a, host, qs, false, false, (all, correct, xp) -> {
+        Mcq.run(a, host, qs, false, false, true, (all, correct, xp) -> {
             ex.rdC = correct;
             examListening(a, ex);
         });
@@ -283,7 +471,7 @@ public class LangUi {
             examWriting(a, ex);
             return;
         }
-        Mcq.run(a, host, qs, false, false, (all, correct, xp) -> {
+        Mcq.run(a, host, qs, false, false, true, (all, correct, xp) -> {
             a.stopSpeak();
             ex.liC = correct;
             examWriting(a, ex);
@@ -345,7 +533,8 @@ public class LangUi {
     static void examFinish(final MainActivity a, final Ex ex) {
         StringBuilder d = new StringBuilder();
         d.append("Language: ").append(EN[ex.lang]).append("\n");
-        d.append("Grammar/vocabulary correct by level: ").append(ex.gr).append("\n");
+        d.append("Grammar/vocabulary (30 questions) weighted correct by level: ").append(ex.gr).append("\n");
+        d.append("Answer-confidence signal (learner rated 0=guess,1=somewhat sure,2=very sure per question): ").append(ex.confNote).append("\n");
         d.append("Missed grammar questions:\n");
         for (String w : ex.wrong) d.append(" - ").append(w).append("\n");
         d.append("Reading: ").append(ex.rdC).append("/").append(ex.rdT).append("  Listening: ").append(ex.liC).append("/").append(ex.liT).append("\n");
@@ -353,7 +542,8 @@ public class LangUi {
         d.append("Learner's writing:\n").append(ex.writing).append("\n");
         d.append("Speaking (transcribed by phone speech recognition, so ignore punctuation, capitalization and tiny recognition glitches):\n");
         for (String[] s : ex.speak) d.append(" Q: ").append(s[0]).append("\n A: ").append(s[1]).append("\n");
-        String user = d + "\nEvaluate this learner like a CEFR examiner. Write all human-readable text in TURKISH (keep target-language examples in " + EN[ex.lang] + "). JSON only: "
+        String user = d + "\nEvaluate this learner like a CEFR examiner. Treat confident-but-wrong answers as misconceptions to fix and guessed-right answers as unstable knowledge. "
+                + "Write all human-readable text in TURKISH (keep target-language examples in " + EN[ex.lang] + "). JSON only: "
                 + "{\"level\":\"A1|A2|B1|B2|C1|C2\",\"scores\":{\"grammar\":0-100,\"reading\":0-100,\"listening\":0-100,\"writing\":0-100,\"speaking\":0-100},"
                 + "\"summary\":\"3-4 sentences\",\"strengths\":[\"..\"],\"weak\":[{\"topic\":\"..\",\"detail\":\"specific mistakes seen, quote the learner's wrong sentence and give the corrected one\"}],"
                 + "\"roadmap\":[{\"period\":\"1. hafta\",\"focus\":\"..\",\"tasks\":[\"concrete task with daily minutes\",\"..\"]}]} "
@@ -365,7 +555,7 @@ public class LangUi {
                         .setMessage("Cevapların hâlâ duruyor. İnternetini kontrol edip tekrar deneyebilirsin.")
                         .setCancelable(false)
                         .setPositiveButton("Tekrar dene", (dg, w) -> examFinish(a, ex))
-                        .setNegativeButton("Çık", (dg, w) -> show(a)).show();
+                        .setNegativeButton("Çık", (dg, w) -> exitTo(a).run()).show();
                 return;
             }
             try {
@@ -390,15 +580,15 @@ public class LangUi {
             } catch (Exception e) {
                 a.toast("Sonuç kaydedilemedi.");
             }
-            report(a, o, () -> show(a));
+            report(a, o, exitTo(a));
         });
     }
 
     // ------------------------------------------------------------ sonuç raporu / yol haritası
 
-    static void report(final MainActivity a, JSONObject t, Runnable back) {
+    static void report(final MainActivity a, final JSONObject t, Runnable back) {
         LinearLayout pg = a.pageCol("Sınav sonucu", back);
-        int lang = t.optInt("lang");
+        final int lang = Math.max(0, Math.min(t.optInt("lang"), NAMES.length - 1));
         LinearLayout top = Ui.card(a);
         LinearLayout r = Ui.row(a);
         TextView badge = Ui.tv(a, t.optString("level", "?"), 34, Color.WHITE, true);
@@ -407,7 +597,7 @@ public class LangUi {
         r.addView(badge);
         LinearLayout tx = Ui.col(a);
         tx.setPadding(Ui.dp(a, 12), 0, 0, 0);
-        tx.addView(Ui.tv(a, NAMES[Math.max(0, Math.min(lang, NAMES.length - 1))] + " genel seviyen", 16, Color.WHITE, true));
+        tx.addView(Ui.tv(a, NAMES[lang] + " genel seviyen", 16, Color.WHITE, true));
         tx.addView(Ui.tv(a, "📅 " + Ui.fmt(t.optLong("ts")), 12, Ui.SUB, false));
         r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1f));
         top.addView(r);
@@ -415,6 +605,15 @@ public class LangUi {
         sm.setPadding(0, Ui.dp(a, 10), 0, 0);
         top.addView(sm);
         Ui.add(pg, top);
+
+        if (!isActive(a, lang)) {
+            Ui.add(pg, Ui.btn(a, "✅ Kaydet ve " + NAMES[lang] + " öğrenmeye başla", 0xFF047857, v -> {
+                activate(a, lang);
+                Store.put(a, "lang_sel", String.valueOf(lang));
+                a.toast(NAMES[lang] + " dil listene eklendi.");
+                workspace(a);
+            }));
+        }
 
         JSONObject sc = t.optJSONObject("scores");
         if (sc != null) {
@@ -476,39 +675,56 @@ public class LangUi {
             if (!t.optString("writing").isEmpty()) c.addView(Ui.tv(a, "✍ Yazın:\n" + t.optString("writing"), 13, Ui.TXT, false));
             Ui.add(pg, c);
         }
-        Ui.add(pg, Ui.btn(a, "📚 Zayıf konular için derslere git", 0xFF047857, v -> lessonList(a, lvIdx(t.optString("level")))));
+        Ui.add(pg, Ui.btn(a, "📚 Zayıf konular için derslere git", 0xFF047857, v -> {
+            Store.put(a, "lang_sel", String.valueOf(lang));
+            lessonList(a, lvIdx(t.optString("level")));
+        }));
     }
 
     static void roadmap(final MainActivity a) {
         JSONObject t = latestTest(a, sel(a));
         if (t == null) {
-            LinearLayout pg = a.pageCol("Yol haritam", () -> show(a));
+            LinearLayout pg = a.pageCol("Yol haritam", () -> workspace(a));
             LinearLayout c = Ui.card(a);
-            c.addView(Ui.tv(a, "Henüz seviye sınavı yok. Yol haritan sınav sonucuna göre çıkarılır.", 15, Ui.TXT, false));
+            c.addView(Ui.tv(a, "Henüz seviye sınavı yok. Yol haritan sınav sonucuna göre yapay zekâ ile çıkarılır.", 15, Ui.TXT, false));
             Ui.add(pg, c);
             Ui.add(pg, Ui.btn(a, "📝 Sınava başla", Ui.ACC, v -> examIntro(a)));
             return;
         }
-        report(a, t, () -> show(a));
+        report(a, t, () -> workspace(a));
     }
 
-    // ------------------------------------------------------------ dilbilgisi dersleri (Duolingo tarzı)
+    // ------------------------------------------------------------ dilbilgisi dersleri
+
+    static class Les {
+        String explain = "";
+        List<String[]> ex = new ArrayList<>();
+        List<String> mistakes = new ArrayList<>();
+        List<Mcq.Q> qs = new ArrayList<>();
+        List<String[]> writing = new ArrayList<>();
+    }
 
     static void lessonList(final MainActivity a, final int lvI) {
         final int lang = sel(a);
+        final int mine = Math.min(4, lvIdx(level(a, lang)));
         final int li = Math.max(0, Math.min(4, lvI));
-        LinearLayout pg = a.pageCol(NAMES[lang] + " · Dilbilgisi", () -> show(a));
-        pg.addView(Ui.tv(a, "Konu anlatımını oku, soruları çöz: ilk seferde bilirsen 10 puan, yanlışlar sonda tekrar sorulur (doğru yaparsan 5 puan) ve düzeltilir.", 12, Ui.SUB, false));
+        LinearLayout pg = a.pageCol(NAMES[lang] + " · Dilbilgisi", () -> workspace(a));
+        pg.addView(Ui.tv(a, "Her konuda: anlatım, sesli örnekler, sık yapılan hatalar, 10 soruluk alıştırma (ilk seferde bilirsen 10 puan, yanlışlar sonda tekrar) ve yazma alıştırması. "
+                + "Alt seviyeler tekrar için, üst seviyeler ilerlemek için açıktır.", 12, Ui.SUB, false));
         LinearLayout cr = Ui.row(a);
         cr.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
         for (int i = 0; i < 5; i++) {
             final int k = i;
-            TextView ch = Ui.chip(a, LV[i], i == li, v -> lessonList(a, k));
+            String lab = LV[i] + (i == mine ? " ★" : "");
+            TextView ch = Ui.chip(a, lab, i == li, v -> lessonList(a, k));
+            ch.setSingleLine(true);
+            ch.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.rightMargin = Ui.dp(a, 6);
+            lp.rightMargin = Ui.dp(a, 5);
             cr.addView(ch, lp);
         }
         pg.addView(cr);
+        pg.addView(Ui.tv(a, li < mine ? "Bu seviye senin seviyenin altında: tekrar için." : li == mine ? "★ Senin seviyen" : "Üst seviye: kendini zorlamak için.", 12, Ui.WARN, false));
         List<JSONObject> done = list(a, LESSONS, lang);
         for (final String topic : TOPICS[li]) {
             int best = -1;
@@ -531,7 +747,7 @@ public class LangUi {
             c.addView(r);
             c.setOnClickListener(v -> startLesson(a, lang, li, topic));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.bottomMargin = Ui.dp(a, 8);
+            lp.topMargin = Ui.dp(a, 8);
             pg.addView(c, lp);
         }
     }
@@ -543,62 +759,93 @@ public class LangUi {
         }
         String user = "Teach a grammar lesson for a Turkish-speaking learner of " + EN[lang] + " at CEFR level " + LV[li]
                 + ". Topic (in Turkish): \"" + topic + "\". If this topic does not exist in " + EN[lang]
-                + ", teach the closest equivalent concept in that language. "
-                + "Write 'explain' in TURKISH: a clear, friendly explanation with the rule, a small table-like list of forms, 4-6 example sentences in " + EN[lang]
-                + " each followed by its Turkish translation, and 2-3 common mistakes Turkish speakers make (max 250 words, plain text, no markdown symbols like ** or #). "
-                + "Then write exactly 10 multiple-choice exercise questions in " + EN[lang] + " about this topic at " + LV[li]
-                + " level (fill the blank ___, choose the correct form, or short translation choices), 4 options each, 'answer' = 0-based index, 'explain' = one Turkish sentence saying why. JSON: "
-                + "{\"explain\":\"..\",\"questions\":[{\"q\":\"..\",\"options\":[\"..\",\"..\",\"..\",\"..\"],\"answer\":0,\"explain\":\"..\"}]}";
-        a.aiJson("You are an excellent language teacher. Output ONLY valid JSON, no markdown fences.", user, 5000,
+                + ", teach the closest equivalent concept in that language. Return JSON with: "
+                + "'explain' (TURKISH: a clear, friendly explanation with the rule and a small list of forms, max 220 words, plain text, no markdown symbols like ** or #); "
+                + "'examples' (exactly 6 objects {t: example sentence in " + EN[lang] + ", tr: Turkish translation}); "
+                + "'mistakes' (3 common mistakes Turkish speakers make on this topic, each in Turkish, showing the wrong sentence, the corrected sentence and a short reason); "
+                + "'questions' (exactly 10 multiple-choice exercises in " + EN[lang] + " at " + LV[li] + " level: fill the blank ___, choose the correct form, or short translation choices; 4 options, 'answer' = 0-based index, 'explain' = one Turkish sentence); "
+                + "'writing' (exactly 4 objects {tr: a Turkish sentence to translate, answer: the one expected " + EN[lang] + " translation}). JSON: "
+                + "{\"explain\":\"..\",\"examples\":[{\"t\":\"..\",\"tr\":\"..\"}],\"mistakes\":[\"..\"],\"questions\":[{\"q\":\"..\",\"options\":[\"..\",\"..\",\"..\",\"..\"],\"answer\":0,\"explain\":\"..\"}],\"writing\":[{\"tr\":\"..\",\"answer\":\"..\"}]}";
+        a.aiJson("You are an excellent language teacher. Output ONLY valid JSON, no markdown fences.", user, 7000,
                 "Ders hazırlanıyor…", (o, err) -> {
-                    List<Mcq.Q> qs = o == null ? new ArrayList<>() : Mcq.parse(o.optJSONArray("questions"));
-                    if (qs.size() < 4) {
-                        if (err == null) a.toast("Ders hazırlanamadı, tekrar dene.");
+                    if (o == null) return;
+                    Les les = new Les();
+                    les.explain = o.optString("explain");
+                    les.qs = Mcq.parse(o.optJSONArray("questions"));
+                    JSONArray ea = o.optJSONArray("examples");
+                    for (int i = 0; ea != null && i < ea.length(); i++) {
+                        JSONObject e = ea.optJSONObject(i);
+                        if (e != null) les.ex.add(new String[]{e.optString("t"), e.optString("tr")});
+                    }
+                    JSONArray ma = o.optJSONArray("mistakes");
+                    for (int i = 0; ma != null && i < ma.length(); i++) les.mistakes.add(ma.optString(i));
+                    JSONArray wa = o.optJSONArray("writing");
+                    for (int i = 0; wa != null && i < wa.length(); i++) {
+                        JSONObject e = wa.optJSONObject(i);
+                        if (e != null) les.writing.add(new String[]{e.optString("tr"), e.optString("answer")});
+                    }
+                    if (les.qs.size() < 4) {
+                        a.toast("Ders hazırlanamadı, tekrar dene.");
                         return;
                     }
-                    lessonExplain(a, lang, li, topic, o.optString("explain"), qs);
+                    lessonExplain(a, lang, li, topic, les);
                 });
     }
 
-    static void lessonExplain(final MainActivity a, final int lang, final int li, final String topic, final String explain,
-                              final List<Mcq.Q> qs) {
+    static void lessonExplain(final MainActivity a, final int lang, final int li, final String topic, final Les les) {
         LinearLayout pg = a.pageCol(topic, () -> lessonList(a, li));
         LinearLayout c = Ui.card(a);
         c.addView(Ui.tv(a, "📖 Konu anlatımı · " + LV[li], 13, Ui.SUB, true));
-        TextView t = Ui.tv(a, explain, 15, Ui.TXT, false);
+        TextView t = Ui.tv(a, les.explain, 15, Ui.TXT, false);
         t.setTextIsSelectable(true);
         t.setPadding(0, Ui.dp(a, 8), 0, 0);
         c.addView(t);
         Ui.add(pg, c);
-        Ui.add(pg, Ui.btn(a, "▶ Örnekleri sesli dinle", Ui.CARD2, v -> a.speak(explain.replaceAll("\\(.*?\\)", ""), TAGS[lang])));
-        Ui.add(pg, Ui.btn(a, "Alıştırmaya başla ✏", Ui.ACC, v -> lessonRun(a, lang, li, topic, explain, qs)));
+
+        if (!les.ex.isEmpty()) {
+            LinearLayout ec = Ui.card(a);
+            ec.addView(Ui.tv(a, "🔊 Örnek cümleler (dokun ve dinle)", 13, Ui.SUB, true));
+            StringBuilder all = new StringBuilder();
+            for (final String[] e : les.ex) {
+                all.append(e[0]).append(". ");
+                LinearLayout row = Ui.col(a);
+                row.setPadding(0, Ui.dp(a, 8), 0, 0);
+                row.addView(Ui.tv(a, "🔊 " + e[0], 15, Color.WHITE, true));
+                row.addView(Ui.tv(a, e[1], 13, Ui.SUB, false));
+                row.setOnClickListener(v -> a.speak(e[0], TAGS[lang]));
+                ec.addView(row);
+            }
+            final String joined = all.toString();
+            Ui.add(pg, ec);
+            Ui.add(pg, Ui.btn(a, "▶ Tüm örnekleri sırayla dinle", Ui.CARD2, v -> a.speak(joined, TAGS[lang])));
+        }
+        if (!les.mistakes.isEmpty()) {
+            LinearLayout mc = Ui.card(a);
+            mc.addView(Ui.tv(a, "⚠ Sık yapılan hatalar", 15, Ui.WARN, true));
+            for (String m : les.mistakes) {
+                TextView mt = Ui.tv(a, "• " + m, 14, Ui.TXT, false);
+                mt.setPadding(0, Ui.dp(a, 6), 0, 0);
+                mc.addView(mt);
+            }
+            Ui.add(pg, mc);
+        }
+        Ui.add(pg, Ui.btn(a, "✏ Alıştırmaya başla (" + les.qs.size() + " soru)", Ui.ACC, v -> lessonRun(a, lang, li, topic, les)));
+        if (!les.writing.isEmpty()) {
+            Ui.add(pg, Ui.btn(a, "✍ Yazma alıştırması (" + les.writing.size() + " cümle)", 0xFF0E7490, v -> writeRun(a, lang, li, topic, les, 0, 0)));
+        }
     }
 
-    static void lessonRun(final MainActivity a, final int lang, final int li, final String topic, final String explain,
-                          final List<Mcq.Q> qs) {
+    static void lessonRun(final MainActivity a, final int lang, final int li, final String topic, final Les les) {
         a.stopSpeak();
-        for (Mcq.Q q : qs) {
+        for (Mcq.Q q : les.qs) {
             q.ok = false;
             q.answered = false;
         }
-        LinearLayout pg = a.pageCol(topic + " · alıştırma", () -> lessonExplain(a, lang, li, topic, explain, qs));
+        LinearLayout pg = a.pageCol(topic + " · alıştırma", () -> lessonExplain(a, lang, li, topic, les));
         LinearLayout host = Ui.col(a);
         pg.addView(host);
-        Mcq.run(a, host, qs, true, true, (all, correct, xp) -> {
-            try {
-                JSONObject o = new JSONObject();
-                o.put("id", UUID.randomUUID().toString());
-                o.put("lang", lang);
-                o.put("level", LV[li]);
-                o.put("topic", topic);
-                o.put("ts", System.currentTimeMillis());
-                o.put("correct", correct);
-                o.put("total", all.size());
-                o.put("xp", xp);
-                append(a, LESSONS, o);
-            } catch (Exception e) {
-                a.toast("Sonuç kaydedilemedi.");
-            }
+        Mcq.run(a, host, les.qs, true, true, (all, correct, xp) -> {
+            saveLesson(a, lang, LV[li], topic, correct, all.size(), xp);
             LinearLayout rp = a.pageCol("Ders bitti 🎉", () -> lessonList(a, li));
             LinearLayout c = Ui.card(a);
             c.addView(Ui.tv(a, "⭐ +" + xp + " puan", 26, Ui.WARN, true));
@@ -618,8 +865,285 @@ public class LangUi {
                 Ui.add(rp, w);
             }
             if (!any) rp.addView(Ui.tv(a, "Hepsini ilk seferde bildin, harika!", 14, Ui.OK, false));
-            Ui.add(rp, Ui.btn(a, "Tekrar çöz", Ui.ACC, v -> lessonRun(a, lang, li, topic, explain, qs)));
-            Ui.add(rp, Ui.btn(a, "Konulara dön", Ui.CARD2, v -> lessonList(a, li)));
+            Ui.add(rp, Ui.btn(a, "Tekrar çöz", Ui.ACC, v -> lessonRun(a, lang, li, topic, les)));
+            Ui.add(rp, Ui.btn(a, "Konuya dön", Ui.CARD2, v -> lessonExplain(a, lang, li, topic, les)));
+        });
+    }
+
+    /** Yazma alıştırması: Türkçe cümleyi hedef dilde yaz, doğru cevapla karşılaştır. */
+    static void writeRun(final MainActivity a, final int lang, final int li, final String topic, final Les les, final int idx, final int ok) {
+        if (idx >= les.writing.size()) {
+            saveLesson(a, lang, LV[li], topic + " (yazma)", ok, les.writing.size(), ok * 10);
+            LinearLayout rp = a.pageCol("Yazma bitti ✍", () -> lessonExplain(a, lang, li, topic, les));
+            LinearLayout c = Ui.card(a);
+            c.addView(Ui.tv(a, "⭐ +" + (ok * 10) + " puan", 24, Ui.WARN, true));
+            c.addView(Ui.tv(a, ok + " / " + les.writing.size() + " cümleyi birebir doğru yazdın.", 15, Color.WHITE, true));
+            Ui.add(rp, c);
+            Ui.add(rp, Ui.btn(a, "Konuya dön", Ui.CARD2, v -> lessonExplain(a, lang, li, topic, les)));
+            return;
+        }
+        final String[] w = les.writing.get(idx);
+        LinearLayout pg = a.pageCol(topic + " · yazma " + (idx + 1) + "/" + les.writing.size(), () -> lessonExplain(a, lang, li, topic, les));
+        LinearLayout c = Ui.card(a);
+        c.addView(Ui.tv(a, NAMES[lang] + " yaz:", 12, Ui.SUB, true));
+        c.addView(Ui.tv(a, w[0], 17, Color.WHITE, true));
+        Ui.add(pg, c);
+        final EditText et = Ui.et(a, "Cevabını yaz…", true);
+        et.setMinLines(2);
+        Ui.add(pg, et);
+        final LinearLayout res = Ui.col(a);
+        final boolean[] checked = {false};
+        Ui.add(pg, Ui.btn(a, "Kontrol et", Ui.ACC, v -> {
+            if (checked[0]) return;
+            checked[0] = true;
+            boolean good = norm(et.getText().toString()).equals(norm(w[1]));
+            res.addView(Ui.tv(a, good ? "✅ Doğru!" : "❌ Birebir aynı değil", 16, good ? Ui.OK : Ui.BAD, true));
+            res.addView(Ui.tv(a, "Beklenen cevap: " + w[1], 15, Ui.TXT, false));
+            if (!good) res.addView(Ui.tv(a, "Anlamca doğruysa sorun değil; yazımı ve kalıbı karşılaştır.", 12, Ui.SUB, false));
+            res.addView(Ui.btn(a, "🔊 Dinle", Ui.CARD2, x -> a.speak(w[1], TAGS[lang])));
+            final int nok = ok + (good ? 1 : 0);
+            res.addView(Ui.btn(a, "Sonraki →", Ui.ACC, x -> writeRun(a, lang, li, topic, les, idx + 1, nok)));
+        }));
+        pg.addView(res);
+    }
+
+    // ------------------------------------------------------------ istediğin seviyede sınav
+
+    static void levelExam(final MainActivity a) {
+        final int lang = sel(a);
+        LinearLayout pg = a.pageCol(NAMES[lang] + " · seviye sınavı", () -> workspace(a));
+        pg.addView(Ui.tv(a, "Hangi seviyede sınava girmek istersin? 15 soru (dilbilgisi + kelime) hazırlanır; sonunda yanlışların açıklamalarıyla gösterilir.", 13, Ui.SUB, false));
+        for (int i = 0; i < 5; i++) {
+            final int k = i;
+            Ui.add(pg, Ui.btn(a, LV[i] + " sınavı" + (i == Math.min(4, lvIdx(level(a, lang))) ? "  ★ (senin seviyen)" : ""), Ui.CARD2, v -> startLevelExam(a, lang, k)));
+        }
+    }
+
+    static void startLevelExam(final MainActivity a, final int lang, final int li) {
+        if (a.key().isEmpty()) {
+            a.toast("Önce Ayarlar > Yapay zekâ bölümüne API anahtarını gir.");
+            return;
+        }
+        String user = "Create a 15-question multiple-choice exam for learners of " + EN[lang] + " at CEFR level " + LV[li]
+                + ", mixing grammar, vocabulary and usage, all in " + EN[lang] + ". Exactly 4 options, 'answer' = 0-based index, 'explain' = one Turkish sentence. JSON: "
+                + "{\"questions\":[{\"q\":\"..\",\"options\":[\"..\",\"..\",\"..\",\"..\"],\"answer\":0,\"explain\":\"..\"}]}";
+        a.aiJson(EXAMINER, user, 5000, "Sınav hazırlanıyor…", (o, err) -> {
+            List<Mcq.Q> qs = o == null ? new ArrayList<>() : Mcq.parse(o.optJSONArray("questions"));
+            if (qs.size() < 5) {
+                if (err == null) a.toast("Sınav hazırlanamadı, tekrar dene.");
+                return;
+            }
+            LinearLayout pg = a.pageCol(LV[li] + " sınavı", () -> workspace(a));
+            LinearLayout host = Ui.col(a);
+            pg.addView(host);
+            Mcq.run(a, host, qs, false, false, (all, correct, xp) -> {
+                int pct = 100 * correct / Math.max(1, all.size());
+                saveLesson(a, lang, LV[li], "📝 " + LV[li] + " sınavı", correct, all.size(), correct * 5);
+                LinearLayout rp = a.pageCol(LV[li] + " sınav sonucu", () -> workspace(a));
+                LinearLayout c = Ui.card(a);
+                c.addView(Ui.tv(a, "%" + pct, 34, pct >= 70 ? Ui.OK : pct >= 45 ? Ui.WARN : Ui.BAD, true));
+                c.addView(Ui.tv(a, correct + " / " + all.size() + " doğru · ⭐ +" + (correct * 5) + " puan", 15, Color.WHITE, true));
+                c.addView(Ui.tv(a, pct >= 70 ? "Bu seviyeyi iyi biliyorsun. Bir üst seviyeye geçebilirsin." : pct >= 45 ? "Orta: yanlış yaptığın konuları dersten çalış." : "Bu seviyenin temel konularını çalışmalısın.", 13, Ui.SUB, false));
+                Ui.add(rp, c);
+                boolean any = false;
+                for (Mcq.Q q : all) {
+                    if (q.ok) continue;
+                    if (!any) {
+                        rp.addView(Ui.label(a, "YANLIŞLARIN (düzeltmeleriyle)"));
+                        any = true;
+                    }
+                    LinearLayout w = Ui.card(a);
+                    w.addView(Ui.tv(a, q.q, 14, Color.WHITE, true));
+                    w.addView(Ui.tv(a, "✔ Doğru: " + q.opts[q.ans], 14, Ui.OK, false));
+                    if (!q.explain.isEmpty()) w.addView(Ui.tv(a, q.explain, 13, Ui.SUB, false));
+                    Ui.add(rp, w);
+                }
+                Ui.add(rp, Ui.btn(a, "Dilbilgisi derslerine git", 0xFF047857, v -> lessonList(a, li)));
+            });
+        });
+    }
+
+    // ------------------------------------------------------------ en çok kullanılan kelimeler ve cümleler
+
+    static JSONArray vocabGet(MainActivity a, int lang, int li, String kind) {
+        JSONArray ar = Store.arr(a, VOCAB);
+        for (int i = 0; i < ar.length(); i++) {
+            JSONObject o = ar.optJSONObject(i);
+            if (o != null && o.optInt("lang") == lang && LV[li].equals(o.optString("level")) && kind.equals(o.optString("kind"))) {
+                JSONArray it = o.optJSONArray("items");
+                if (it != null) return it;
+            }
+        }
+        return new JSONArray();
+    }
+
+    static void vocabPut(MainActivity a, int lang, int li, String kind, JSONArray items) {
+        try {
+            JSONArray ar = Store.arr(a, VOCAB);
+            boolean found = false;
+            for (int i = 0; i < ar.length(); i++) {
+                JSONObject o = ar.optJSONObject(i);
+                if (o != null && o.optInt("lang") == lang && LV[li].equals(o.optString("level")) && kind.equals(o.optString("kind"))) {
+                    o.put("items", items);
+                    found = true;
+                }
+            }
+            if (!found) {
+                JSONObject o = new JSONObject();
+                o.put("lang", lang);
+                o.put("level", LV[li]);
+                o.put("kind", kind);
+                o.put("items", items);
+                ar.put(o);
+            }
+            Store.putArr(a, VOCAB, ar);
+        } catch (Exception e) {
+            a.toast("Kaydedilemedi.");
+        }
+    }
+
+    static void vocabHome(final MainActivity a, final int lvI) {
+        final int lang = sel(a);
+        final int li = Math.max(0, Math.min(4, lvI));
+        LinearLayout pg = a.pageCol(NAMES[lang] + " · Kelime ve cümle", () -> workspace(a));
+        pg.addView(Ui.tv(a, "Seçtiğin seviyede " + NAMES[lang] + " dilinde en çok kullanılan kelimeler ve kalıp cümleler. Üretilenler kaydedilir, istediğinde daha fazlasını getirirsin; sesli dinler ve kendini sınarsın.", 12, Ui.SUB, false));
+        LinearLayout cr = Ui.row(a);
+        cr.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
+        for (int i = 0; i < 5; i++) {
+            final int k = i;
+            TextView ch = Ui.chip(a, LV[i], i == li, v -> vocabHome(a, k));
+            ch.setSingleLine(true);
+            ch.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.rightMargin = Ui.dp(a, 5);
+            cr.addView(ch, lp);
+        }
+        pg.addView(cr);
+        int nw = vocabGet(a, lang, li, "w").length();
+        int np = vocabGet(a, lang, li, "p").length();
+        Ui.add(pg, Ui.btn(a, "🔤 En çok kullanılan kelimeler (" + nw + " kayıtlı)", 0xFF7C3AED, v -> vocabList(a, lang, li, "w")));
+        Ui.add(pg, Ui.btn(a, "💬 En çok kurulan cümleler (" + np + " kayıtlı)", 0xFF0E7490, v -> vocabList(a, lang, li, "p")));
+    }
+
+    static void vocabList(final MainActivity a, final int lang, final int li, final String kind) {
+        final JSONArray items = vocabGet(a, lang, li, kind);
+        if (items.length() == 0) {
+            vocabGenerate(a, lang, li, kind);
+            return;
+        }
+        final boolean words = "w".equals(kind);
+        LinearLayout pg = a.pageCol(LV[li] + (words ? " · Kelimeler" : " · Cümleler"), () -> vocabHome(a, li));
+        pg.addView(Ui.tv(a, items.length() + " kayıt · dokununca sesli okur", 12, Ui.SUB, false));
+        LinearLayout row = Ui.row(a);
+        row.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 8));
+        Ui.addW(row, Ui.btn(a, "🧠 Kendini sına", 0xFF047857, v -> vocabQuiz(a, lang, li, kind)));
+        Ui.addW(row, Ui.btn(a, "➕ Daha fazla getir", Ui.ACC, v -> vocabGenerate(a, lang, li, kind)));
+        pg.addView(row);
+        for (int i = 0; i < items.length(); i++) {
+            final JSONObject o = items.optJSONObject(i);
+            if (o == null) continue;
+            LinearLayout c = Ui.card(a);
+            c.addView(Ui.tv(a, "🔊 " + o.optString("w"), 17, Color.WHITE, true));
+            c.addView(Ui.tv(a, o.optString("tr"), 14, Ui.OK, false));
+            if (!o.optString("ex").isEmpty()) {
+                c.addView(Ui.tv(a, o.optString("ex") + (o.optString("extr").isEmpty() ? "" : "\n" + o.optString("extr")), 12.5f, Ui.SUB, false));
+            }
+            c.setOnClickListener(v -> a.speak(o.optString("w"), TAGS[lang]));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = Ui.dp(a, 8);
+            pg.addView(c, lp);
+        }
+    }
+
+    static void vocabGenerate(final MainActivity a, final int lang, final int li, final String kind) {
+        if (a.key().isEmpty()) {
+            a.toast("Önce Ayarlar > Yapay zekâ bölümüne API anahtarını gir.");
+            return;
+        }
+        final JSONArray have = vocabGet(a, lang, li, kind);
+        final boolean words = "w".equals(kind);
+        StringBuilder skip = new StringBuilder();
+        for (int i = 0; i < have.length() && i < 150; i++) skip.append(have.optJSONObject(i) == null ? "" : have.optJSONObject(i).optString("w")).append("; ");
+        String user = "List the 30 most frequently used " + (words ? EN[lang] + " words (a mix of nouns, verbs, adjectives, adverbs; no duplicates)"
+                : EN[lang] + " sentences and fixed expressions people say most in daily life") + " that a learner at CEFR level " + LV[li] + " should know. "
+                + (skip.length() > 0 ? "Do NOT repeat any of these: " + skip + ". " : "")
+                + "For each item give: w = the " + (words ? "word (with article if the language uses one)" : "sentence/expression") + " in " + EN[lang]
+                + ", tr = Turkish meaning, ex = a short example sentence in " + EN[lang] + (words ? "" : " (may be empty)") + ", extr = Turkish translation of the example. JSON: "
+                + "{\"items\":[{\"w\":\"..\",\"tr\":\"..\",\"ex\":\"..\",\"extr\":\"..\"}]}";
+        a.aiJson("You are a language teacher. Output ONLY valid JSON, no markdown.", user, 6000, "Liste hazırlanıyor…", (o, err) -> {
+            JSONArray n = o == null ? null : o.optJSONArray("items");
+            if (n == null || n.length() == 0) {
+                if (err == null) a.toast("Liste hazırlanamadı, tekrar dene.");
+                if (have.length() > 0) vocabList(a, lang, li, kind);
+                else vocabHome(a, li);
+                return;
+            }
+            try {
+                JSONArray merged = new JSONArray();
+                java.util.HashSet<String> seen = new java.util.HashSet<>();
+                for (int i = 0; i < have.length(); i++) {
+                    merged.put(have.get(i));
+                    seen.add(norm(have.getJSONObject(i).optString("w")));
+                }
+                for (int i = 0; i < n.length(); i++) {
+                    JSONObject it = n.optJSONObject(i);
+                    if (it == null || it.optString("w").isEmpty() || !seen.add(norm(it.optString("w")))) continue;
+                    merged.put(it);
+                }
+                vocabPut(a, lang, li, kind, merged);
+            } catch (Exception e) {
+                a.toast("Kaydedilemedi.");
+            }
+            vocabList(a, lang, li, kind);
+        });
+    }
+
+    static void vocabQuiz(final MainActivity a, final int lang, final int li, final String kind) {
+        JSONArray items = vocabGet(a, lang, li, kind);
+        List<String[]> all = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject o = items.optJSONObject(i);
+            if (o != null && !o.optString("w").isEmpty() && !o.optString("tr").isEmpty()) all.add(new String[]{o.optString("w"), o.optString("tr")});
+        }
+        if (all.size() < 5) {
+            a.toast("Sınama için en az 5 kayıt gerekir.");
+            return;
+        }
+        Collections.shuffle(all);
+        List<Mcq.Q> qs = new ArrayList<>();
+        int n = Math.min(10, all.size());
+        for (int i = 0; i < n; i++) {
+            String[] it = all.get(i);
+            List<String> opts = new ArrayList<>();
+            opts.add(it[1]);
+            List<String[]> others = new ArrayList<>(all);
+            Collections.shuffle(others);
+            for (String[] o : others) {
+                if (opts.size() >= 4) break;
+                if (!o[1].equals(it[1]) && !opts.contains(o[1])) opts.add(o[1]);
+            }
+            if (opts.size() < 2) continue;
+            Collections.shuffle(opts);
+            Mcq.Q q = new Mcq.Q();
+            q.q = "“" + it[0] + "” ne demek?";
+            q.opts = opts.toArray(new String[0]);
+            q.ans = opts.indexOf(it[1]);
+            q.explain = it[0] + " = " + it[1];
+            qs.add(q);
+        }
+        final boolean words = "w".equals(kind);
+        LinearLayout pg = a.pageCol("Kendini sına", () -> vocabList(a, lang, li, kind));
+        LinearLayout host = Ui.col(a);
+        pg.addView(host);
+        Mcq.run(a, host, qs, true, true, (done, correct, xp) -> {
+            saveLesson(a, lang, LV[li], words ? "🔤 Kelime sınaması" : "💬 Cümle sınaması", correct, done.size(), xp);
+            LinearLayout rp = a.pageCol("Bitti 🎉", () -> vocabList(a, lang, li, kind));
+            LinearLayout c = Ui.card(a);
+            c.addView(Ui.tv(a, "⭐ +" + xp + " puan", 26, Ui.WARN, true));
+            c.addView(Ui.tv(a, "İlk denemede doğru: " + correct + " / " + done.size(), 16, Color.WHITE, true));
+            Ui.add(rp, c);
+            Ui.add(rp, Ui.btn(a, "Tekrar sına", Ui.ACC, v -> vocabQuiz(a, lang, li, kind)));
+            Ui.add(rp, Ui.btn(a, "Listeye dön", Ui.CARD2, v -> vocabList(a, lang, li, kind)));
         });
     }
 
@@ -632,11 +1156,11 @@ public class LangUi {
 
     static void scenarios(final MainActivity a) {
         final int lang = sel(a);
-        LinearLayout pg = a.pageCol(NAMES[lang] + " sohbet", () -> show(a));
+        LinearLayout pg = a.pageCol(NAMES[lang] + " sohbet", () -> workspace(a));
         String lv = level(a, lang);
         pg.addView(Ui.tv(a, "Yapay zekâ seninle SADECE " + NAMES[lang] + " konuşur ve " + lv
                 + " seviyene uygun basit tutar. " + (latestTest(a, lang) == null
-                ? "Seviyeni belirlemek için önce sınava girmeni öneririm."
+                ? "Seviyeni belirlemek için sınava girmeni öneririm."
                 : "Seviyen sınavda belirlendi."), 13, Ui.SUB, false));
         pg.addView(Ui.label(a, "SENARYO SEÇ"));
         for (int i = 0; i < SCEN.length; i++) {
@@ -663,30 +1187,32 @@ public class LangUi {
     static void openChat(final MainActivity a, String sid) {
         JSONObject s = Sessions.find(a, CHATS, sid);
         if (s == null) {
-            show(a);
+            workspace(a);
             return;
         }
         final int lang = s.optInt("lang");
+        Store.put(a, "lang_sel", String.valueOf(lang));
         final String lv = s.optString("level", "A1");
         final int sc = Math.max(0, Math.min(SCEN.length - 1, s.optInt("scen")));
-        LinearLayout page = a.fixedPage(NAMES[lang] + " · " + SCEN[sc] + " · " + lv, () -> show(a));
+        LinearLayout page = a.fixedPage(NAMES[lang] + " · " + SCEN[sc] + " · " + lv, () -> workspace(a));
         page.addView(Ui.toggle(a, "🔊 Cevapları otomatik sesli oku", "1".equals(Store.get(a, "autospeak", "0")),
                 b -> Store.put(a, "autospeak", b ? "1" : "0")));
-        final String sys = "You are a friendly " + EN[lang] + " conversation partner for a Turkish-speaking learner at CEFR level " + lv + ". "
-                + "Speak ONLY in " + EN[lang] + ", never in Turkish or any other language - even if the learner writes Turkish, answer in simple " + EN[lang]
-                + " and gently encourage them to continue in " + EN[lang] + ". Use only vocabulary and grammar suitable for " + lv + ". "
+        final String L = EN[lang];
+        final String sys = "You are a friendly " + L + " conversation partner for a Turkish-speaking learner at CEFR level " + lv + ". "
+                + "EVERY reply must be written ONLY in " + L + ", never in English (unless the target language is English) and never in Turkish - even if the learner writes Turkish or English, "
+                + "answer in simple " + L + " and gently encourage them to continue in " + L + ". Use only vocabulary and grammar suitable for " + lv + ". "
                 + "Scenario: " + SCEN_EN[sc] + ". Keep every reply to 1-3 short sentences and end with one simple question. "
                 + "If the learner makes a mistake, continue naturally and add a new last line starting with '✏️' that gives the corrected version in very simple "
-                + EN[lang] + ". The learner's text may come from speech recognition, so ignore tiny recognition glitches.";
+                + L + ". The learner's text may come from speech recognition, so ignore tiny recognition glitches.";
         ChatUi.build(a, page, CHATS, sid, () -> sys,
-                "Start the conversation now: greet me briefly and begin the scenario with your first question.", TAGS[lang], TAGS[lang]);
+                "Start the conversation now. Write ONLY in " + L + ": greet me briefly and begin the scenario with your first question.", TAGS[lang], TAGS[lang]);
     }
 
     // ------------------------------------------------------------ geçmiş
 
     static void history(final MainActivity a) {
         final int lang = sel(a);
-        LinearLayout pg = a.pageCol("Geçmiş · " + NAMES[lang], () -> show(a));
+        LinearLayout pg = a.pageCol("Geçmiş · " + NAMES[lang], () -> workspace(a));
         pg.addView(Ui.tv(a, "Kayıtlar silinemez ve düzeltilemez.", 12, Ui.SUB, false));
 
         pg.addView(Ui.label(a, "SEVİYE SINAVLARI"));
@@ -701,7 +1227,7 @@ public class LangUi {
             Ui.add(pg, c);
         }
 
-        pg.addView(Ui.label(a, "DERSLER"));
+        pg.addView(Ui.label(a, "DERSLER VE SINAVLAR"));
         List<JSONObject> ls = list(a, LESSONS, lang);
         if (ls.isEmpty()) pg.addView(Ui.tv(a, "Henüz yok.", 13, Ui.SUB, false));
         for (int i = ls.size() - 1; i >= 0; i--) {

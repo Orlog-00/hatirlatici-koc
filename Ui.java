@@ -147,6 +147,17 @@ public class Ui {
         return t;
     }
 
+    /** Tek satırda kalan küçük çip (gün adları için). */
+    public static TextView dayChip(Context c, String s, boolean sel) {
+        TextView t = tv(c, s, 12, Color.WHITE, true);
+        t.setSingleLine(true);
+        t.setMaxLines(1);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(round(c, sel ? ACC : CARD2, 20));
+        t.setPadding(0, dp(c, 11), 0, dp(c, 11));
+        return t;
+    }
+
     public static View bar(Context c, int pct, int color) {
         pct = Math.max(0, Math.min(100, pct));
         LinearLayout l = new LinearLayout(c);
@@ -215,6 +226,11 @@ public class Ui {
     }
 
     static final HashSet<String> OPEN = new HashSet<>();
+    static final java.util.ArrayList<Object[]> SECS = new java.util.ArrayList<>();
+
+    public static void resetSections() {
+        SECS.clear();
+    }
 
     /** Dokununca açılıp kapanan bölüm. İçerik kutusunu döndürür. */
     public static LinearLayout section(final Context c, LinearLayout parent, final String key, String title, String sub) {
@@ -231,12 +247,20 @@ public class Ui {
         body.setPadding(0, dp(c, 10), 0, 0);
         body.setVisibility(OPEN.contains(key) ? View.VISIBLE : View.GONE);
         box.addView(body);
+        SECS.add(new Object[]{key, body, arrow});
         head.setOnClickListener(v -> {
             boolean open = body.getVisibility() == View.VISIBLE;
-            body.setVisibility(open ? View.GONE : View.VISIBLE);
-            arrow.setText(open ? "▾" : "▴");
-            if (open) OPEN.remove(key);
-            else OPEN.add(key);
+            // başka bölüm açılınca diğerleri kapanır
+            for (Object[] o : SECS) {
+                ((View) o[1]).setVisibility(View.GONE);
+                ((TextView) o[2]).setText("▾");
+                OPEN.remove((String) o[0]);
+            }
+            if (!open) {
+                body.setVisibility(View.VISIBLE);
+                arrow.setText("▴");
+                OPEN.add(key);
+            }
         });
         add(parent, box);
         return body;

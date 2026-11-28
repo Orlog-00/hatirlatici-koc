@@ -33,8 +33,7 @@ public class Notifier {
     /** taskWp: -1 = ayarlara göre rastgele, 0..N = tema, 100 = kendi dosyalarım. */
     public static Pick pick(Context c, Random r, int taskWp) {
         Pick p = new Pick();
-        String mode = Store.get(c, "wpmode", "2"); // 0 sabit, 1 hareketli, 2 ikisi de
-        p.anim = "1".equals(mode) || ("2".equals(mode) && r.nextBoolean());
+        p.anim = true; // temalar kendi doğasında hareketlidir; kendi resimlerin sabit, videoların hareketlidir
         List<String> media = UserMedia.list(c);
         if (taskWp == 100 && !media.isEmpty()) {
             p.uri = media.get(r.nextInt(media.size()));
@@ -129,6 +128,29 @@ public class Notifier {
         return id;
     }
 
+    public static String channelCustom(Context c, String cid, int vib) {
+        String uri = CustomSounds.uriOf(c, cid);
+        if (uri == null) return channel(c, 0, vib);
+        String id = "c" + cid.hashCode() + "_v" + vib;
+        NotificationManager m = nm(c);
+        if (m.getNotificationChannel(id) == null) {
+            NotificationChannel ch = new NotificationChannel(id, "Uyarı: kendi melodim / " + Sounds.VIB_NAMES[vib],
+                    NotificationManager.IMPORTANCE_HIGH);
+            ch.setSound(Uri.parse(uri), new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            if (Sounds.VIBS[vib].length > 0) {
+                ch.enableVibration(true);
+                ch.setVibrationPattern(Sounds.VIBS[vib]);
+            } else {
+                ch.enableVibration(false);
+            }
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            m.createNotificationChannel(ch);
+        }
+        return id;
+    }
+
     static String quietChannel(Context c, String id, String name, int importance) {
         NotificationManager m = nm(c);
         if (m.getNotificationChannel(id) == null) {
@@ -171,7 +193,7 @@ public class Notifier {
             Bitmap small = roundCrop(bg, 160);
             int req = (t.id + seed).hashCode();
             PendingIntent open = openIntent(c, q.cat, q.text, q.author, seed, pk.anim, pk.uri, pk.theme, req, -1);
-            String chId = channel(c, t.sound, t.vib);
+            String chId = t.csound.isEmpty() ? channel(c, t.sound, t.vib) : channelCustom(c, t.csound, t.vib);
 
             Notification.Builder b = new Notification.Builder(c, chId)
                     .setSmallIcon(R.drawable.ic_notif)

@@ -22,7 +22,7 @@ import java.util.UUID;
  * kayıtları, başarılan kariyerler ve kayıtlı koç sohbetleri. Her şey Store'a (yedeklenir) tarih/saatle yazılır.
  */
 public class CoachUi {
-    static final String CAREERS = "careers", ENTRIES = "career_entries", SESSIONS = "coach_sessions";
+    static final String CAREERS = "careers", ENTRIES = "career_entries", SESSIONS = "coach_sessions", WEEKLY = "career_weekly";
     static final String[] TEMPO = {
             "1 · Hiç ilerleyemedim", "2 · Çok az ilerledim", "3 · Orta: planım kadar gittim",
             "4 · İyi gittim", "5 · Harika: planın önündeyim"};
@@ -85,25 +85,12 @@ public class CoachUi {
         LinearLayout pg = a.pageCol("Kariyer Koçum", null);
 
         LinearLayout info = Ui.card(a);
-        info.addView(Ui.tv(a, "🤖 " + (a.key().isEmpty() ? "Koç sohbeti için Ayarlar > Yapay zekâ'dan API anahtarı gir."
+        info.addView(Ui.tv(a, "✨ " + (a.key().isEmpty() ? "Koç sohbeti için Ayarlar > Yapay zekâ'dan API anahtarı gir."
                 : "Koç modeli: " + a.modelLabel()), 13, a.key().isEmpty() ? Ui.WARN : Ui.SUB, false));
         info.addView(Ui.tv(a, "Tüm kariyer, ilerleme ve sohbet kayıtların tarih/saatle saklanır ve silinemez/düzeltilemez. "
                 + "Telefon kapansa da silinmez. Uygulamayı kaldırsan bile kurtarmak için Ayarlar > Yedekleme'den "
                 + "bir yedek dosyası seç.", 12, Ui.SUB, false));
         Ui.add(pg, info);
-
-        LinearLayout how = Ui.section(a, pg, "coach_how", "ℹ İlerleme kaydı ve 1-5 tempo nasıl çalışır?",
-                "Haftalık değerlendirmenin açıklaması");
-        how.addView(Ui.tv(a, "Her kariyer alanı için zaman zaman (örn. haftada bir) yeni bir ilerleme kaydı eklersin. "
-                + "Her kayıtta üç şey girersin:\n\n"
-                + "• Toplam ilerleme (%): hedefine şu an ne kadar yaklaştığını 0-100 arası işaretlersin. "
-                + "Önceki kayda göre farkı (+5 gibi) otomatik gösterilir.\n\n"
-                + "• Tempo (1-5): O dönemde planına göre nasıl gittiğinin puanı. Yüzde 'neredeyim', tempo ise 'bu hafta nasıl gittim' demektir:\n"
-                + "   1 = Hiç ilerleyemedim\n   2 = Çok az ilerledim\n   3 = Orta, planım kadar\n   4 = İyi gittim\n   5 = Harika, planın önündeyim\n\n"
-                + "• Neler yaptım / nerede takıldım: Önceki kayıttan bu yana yaptıklarını yazarsın; böylece geriye bakıp "
-                + "ne kadar yol aldığını görürsün.\n\n"
-                + "Kayıtlar sonradan değiştirilemez; bu sayede dürüst bir ilerleme tarihçen oluşur. Koç da bu kayıtları okuyarak yorum yapar.",
-                13.5f, Ui.TXT, false));
 
         // aktif / başarılan / duraklatılan
         List<JSONObject> all = careers(a);
@@ -235,6 +222,40 @@ public class CoachUi {
         }
         Ui.add(pg, sr);
 
+        Ui.add(pg, Ui.btn(a, "📊 Haftalık değerlendirme yap", 0xFF7C3AED, v -> weeklyEval(a, id, o.optString("name"))));
+
+        // geçmiş haftalık değerlendirmeler (değiştirilemez)
+        JSONArray wk = Store.arr(a, WEEKLY);
+        boolean wkHead = false;
+        for (int wi = wk.length() - 1; wi >= 0; wi--) {
+            JSONObject w = wk.optJSONObject(wi);
+            if (w == null || !id.equals(w.optString("career"))) continue;
+            if (!wkHead) {
+                pg.addView(Ui.label(a, "HAFTALIK DEĞERLENDİRMELER (değiştirilemez)"));
+                wkHead = true;
+            }
+            LinearLayout wc = Ui.card(a);
+            wc.addView(Ui.tv(a, "📊 " + Ui.fmt(w.optLong("ts")), 12, Ui.SUB, true));
+            TextView wt = Ui.tv(a, w.optString("text"), 14, Ui.TXT, false);
+            wt.setTextIsSelectable(true);
+            wt.setPadding(0, Ui.dp(a, 6), 0, 0);
+            wc.addView(wt);
+            Ui.add(pg, wc);
+        }
+
+        LinearLayout how = Ui.section(a, pg, "coach_how", "İlerleme kaydı ve 1-5 tempo nasıl çalışır?",
+                "Haftalık değerlendirmenin açıklaması");
+        how.addView(Ui.tv(a, "Her kariyer alanı için zaman zaman (örn. haftada bir) yeni bir ilerleme kaydı eklersin. "
+                + "Her kayıtta üç şey girersin:\n\n"
+                + "• Toplam ilerleme (%): hedefine şu an ne kadar yaklaştığını 0-100 arası işaretlersin. "
+                + "Önceki kayda göre farkı (+5 gibi) otomatik gösterilir.\n\n"
+                + "• Tempo (1-5): O dönemde planına göre nasıl gittiğinin puanı. Yüzde 'neredeyim', tempo ise 'bu hafta nasıl gittim' demektir:\n"
+                + "   1 = Hiç ilerleyemedim\n   2 = Çok az ilerledim\n   3 = Orta, planım kadar\n   4 = İyi gittim\n   5 = Harika, planın önündeyim\n\n"
+                + "• Neler yaptım / nerede takıldım: Önceki kayıttan bu yana yaptıklarını yazarsın; böylece geriye bakıp "
+                + "ne kadar yol aldığını görürsün.\n\n"
+                + "Kayıtlar sonradan değiştirilemez; bu sayede dürüst bir ilerleme tarihçen oluşur. Koç da bu kayıtları okuyarak yorum yapar.",
+                13.5f, Ui.TXT, false));
+
         pg.addView(Ui.label(a, "İLERLEME GEÇMİŞİ (" + es.size() + " kayıt, düzeltilemez)"));
         if (es.isEmpty()) {
             pg.addView(Ui.tv(a, "Henüz kayıt yok. İlk kaydını ekleyince burada tarih sırasıyla birikir.", 14, Ui.SUB, false));
@@ -260,6 +281,78 @@ public class CoachUi {
             }
             Ui.add(pg, c);
         }
+        Ui.add(pg, Ui.btn(a, "🗑 Bu kariyeri sil", 0xFF7F1D1D, v -> new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Kariyer silinsin mi?")
+                .setMessage("\"" + o.optString("name") + "\" kariyeri, tüm ilerleme kayıtları ve haftalık değerlendirmeleri kalıcı olarak silinir. Bu geri alınamaz.")
+                .setPositiveButton("Sil", (d, w) -> {
+                    deleteCareer(a, id);
+                    show(a);
+                })
+                .setNegativeButton("Vazgeç", null).show()));
+    }
+
+    static void deleteCareer(MainActivity a, String id) {
+        String[] keys = {CAREERS, ENTRIES, WEEKLY};
+        String[] fld = {"id", "career", "career"};
+        for (int k = 0; k < keys.length; k++) {
+            JSONArray ar = Store.arr(a, keys[k]);
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < ar.length(); i++) {
+                JSONObject o = ar.optJSONObject(i);
+                if (o != null && !id.equals(o.optString(fld[k]))) out.put(o);
+            }
+            Store.putArr(a, keys[k], out);
+        }
+    }
+
+    static void weeklyEval(final MainActivity a, final String id, final String name) {
+        if (a.key().isEmpty()) {
+            a.toast("Önce Ayarlar > Yapay zekâ bölümüne API anahtarını gir.");
+            return;
+        }
+        long since = System.currentTimeMillis() - 7L * 86400000L;
+        StringBuilder sb = new StringBuilder();
+        int n = 0;
+        for (JSONObject e : entries(a, id)) {
+            if (e.optLong("ts") < since) continue;
+            n++;
+            sb.append("- ").append(Ui.fmt(e.optLong("ts"))).append(" | ilerleme %").append(e.optInt("pct"))
+                    .append(" | tempo ").append(e.optInt("tempo")).append("/5 | yaptıklarım: ").append(e.optString("did"))
+                    .append(" | takıldığım: ").append(e.optString("block")).append("\n");
+        }
+        if (n == 0) {
+            a.toast("Son 7 günde bu kariyer için ilerleme kaydı yok. Önce bir kayıt ekle.");
+            return;
+        }
+        JSONObject c = career(a, id);
+        String sys = "Sen destekleyici ama dürüst bir kariyer koçusun. Türkçe yaz. Düz metin kullan, markdown simgeleri (**, #) kullanma.";
+        String user = "Kariyer: " + name + "\nHedef: " + (c == null ? "" : c.optString("goal")) + "\nSon 7 günün kayıtları:\n" + sb
+                + "\nBu haftayı değerlendir: 1) kısa genel yorum, 2) iyi giden 2-3 şey, 3) aksayan yerler ve nedenleri, 4) gelecek hafta için 3-5 somut, ölçülebilir adım. Kısa ve net ol.";
+        JSONArray msgs = new JSONArray();
+        try {
+            JSONObject m = new JSONObject();
+            m.put("role", "user");
+            m.put("content", user);
+            msgs.put(m);
+        } catch (Exception ex) {
+            return;
+        }
+        a.aiChat(sys, msgs, 1500, "Haftalık değerlendirme hazırlanıyor…", (text, err) -> {
+            if (text == null || text.trim().isEmpty()) return;
+            try {
+                JSONObject w = new JSONObject();
+                w.put("id", java.util.UUID.randomUUID().toString());
+                w.put("career", id);
+                w.put("ts", System.currentTimeMillis());
+                w.put("text", text.trim());
+                JSONArray ar = Store.arr(a, WEEKLY);
+                ar.put(w);
+                Store.putArr(a, WEEKLY, ar);
+            } catch (Exception ex) {
+                a.toast("Kaydedilemedi.");
+            }
+            careerPage(a, id);
+        });
     }
 
     static void entryForm(final MainActivity a, final String cid) {

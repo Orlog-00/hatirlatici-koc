@@ -26,12 +26,12 @@ public class SettingsUi {
         LinearLayout pg = a.pageCol("Ayarlar", null);
 
         notif(a, Ui.section(a, pg, "set_notif", "🔔 Bildirim ve alarm", "İzinler, tam ekran uyarı, test"));
-        wallpaper(a, Ui.section(a, pg, "set_wp", "🖼 Arka plan / duvar kağıdı", "Sabit, hareketli, kendi dosyaların, tema galerisi"));
+        wallpaper(a, Ui.section(a, pg, "set_wp", "🖼 Arka plan / duvar kağıdı", "Hareketli temalar, kendi dosyaların, internetten indir"));
         lock(a, Ui.section(a, pg, "set_lock", "🔒 Kilit ekranı", "Söz kartı ve görev kartı"));
-        sounds(a, Ui.section(a, pg, "set_snd", "🎵 Sesler ve titreşimler", "16 melodi, 11 titreşim — dinleyip dene"));
-        ai(a, Ui.section(a, pg, "set_ai", "🤖 Yapay zekâ", a.key().isEmpty() ? "API anahtarı girilmemiş" : "Model: " + a.modelLabel()));
+        sounds(a, Ui.section(a, pg, "set_snd", "🎵 Sesler ve titreşimler", Sounds.NAMES.length + " melodi, " + Sounds.VIB_NAMES.length + " titreşim, kendi şarkından melodi"));
+        ai(a, Ui.section(a, pg, "set_ai", "✨ Yapay zekâ", a.key().isEmpty() ? "API anahtarı girilmemiş" : "Model: " + a.modelLabel()));
         backup(a, Ui.section(a, pg, "set_bak", "💾 Yedekleme ve geri yükleme", "Uygulama silinse bile verilerin kurtarılsın"));
-        about(a, Ui.section(a, pg, "set_about", "ℹ Hakkında", "Sürüm ve notlar"));
+        about(a, Ui.section(a, pg, "set_about", "Hakkında", "Sürüm ve notlar"));
     }
 
     static TextView note(MainActivity a, String s) {
@@ -86,36 +86,166 @@ public class SettingsUi {
     // ------------------------------------------------------------ duvar kağıdı
 
     static void wallpaper(final MainActivity a, LinearLayout b) {
-        b.addView(Ui.label(a, "UYARILARDA GÖSTERİM"));
-        int mode = 2;
-        try {
-            mode = Integer.parseInt(Store.get(a, "wpmode", "2"));
-        } catch (Exception e) {
-            // varsayılan
-        }
-        Ui.add(b, Ui.spin(a, new String[]{"Sadece sabit resimler", "Sadece hareketli", "Karışık (sabit + hareketli)"}, mode,
-                i -> Store.put(a, "wpmode", String.valueOf(i))));
-        b.addView(note(a, "Bildirim önizlemesindeki resim sabittir; bildirime dokununca açılan tam ekran söz hareketli olabilir."));
+        b.addView(note(a, "Uyarılarda gösterilecek arka planlar: hazır temalar kendiliğinden hareketlidir (bildirim önizlemesi sabit görünür, bildirime dokununca tam ekran hareketli açılır). "
+                + "Kendi resim/videolarını ve internetten indirdiklerini de ekleyebilirsin; video dosyaları zaten hareketlidir."));
         b.addView(Ui.toggle(a, "Kendi dosyalarımı da karıştır", "1".equals(Store.get(a, "usemedia", "1")),
                 on -> Store.put(a, "usemedia", on ? "1" : "0")));
 
-        int n = UserMedia.list(a).size();
-        final TextView cnt = Ui.tv(a, "Eklenen kendi dosyaların: " + n, 13, Ui.TXT, false);
-        cnt.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 6));
-        b.addView(cnt);
+        b.addView(Ui.label(a, "KENDİ DOSYALARIM"));
+        final LinearLayout own = Ui.col(a);
+        final int[] filter = {0};
+        renderOwn(a, own, filter);
         LinearLayout r = Ui.row(a);
-        Ui.addW(r, Ui.btn(a, "📁 Resim/video ekle", Ui.ACC, v -> a.pickMedia(() -> cnt.setText("Eklenen kendi dosyaların: " + UserMedia.list(a).size()))));
-        Ui.addW(r, Ui.btn(a, "Temizle", Ui.CARD2, v -> {
-            UserMedia.clear(a);
-            cnt.setText("Eklenen kendi dosyaların: 0");
-        }));
+        Ui.addW(r, Ui.btn(a, "📁 Resim/video ekle", Ui.ACC, v -> a.pickMedia(() -> renderOwn(a, own, filter))));
+        Ui.addW(r, Ui.btn(a, "🌐 İnternetten indir", 0xFF0E7490, v -> download(a, () -> renderOwn(a, own, filter))));
         Ui.add(b, r);
+        b.addView(own);
 
-        b.addView(Ui.label(a, "TEMA GALERİSİ (" + Scenes.COUNT + " tema)"));
+        b.addView(Ui.label(a, "TEMA GALERİSİ (" + Scenes.COUNT + " hareketli tema) — dokununca önizle"));
         for (int i = 0; i < Scenes.COUNT; i += 2) {
             LinearLayout row = Ui.row(a);
             for (int k = i; k < Math.min(i + 2, Scenes.COUNT); k++) Ui.addW(row, themeCell(a, k));
             Ui.add(b, row);
+        }
+    }
+
+    static void renderOwn(final MainActivity a, final LinearLayout own, final int[] filter) {
+        own.removeAllViews();
+        java.util.List<String> all = UserMedia.list(a);
+        java.util.List<String> shown = new java.util.ArrayList<>();
+        for (String u : all) {
+            boolean vid = UserMedia.isVideo(a, u);
+            if (filter[0] == 0 || (filter[0] == 1 && !vid) || (filter[0] == 2 && vid)) shown.add(u);
+        }
+        LinearLayout fr = Ui.row(a);
+        String[] fn = {"Hepsi (" + all.size() + ")", "Resimler", "Videolar"};
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            TextView ch = Ui.chip(a, fn[i], filter[0] == i, v -> {
+                filter[0] = k;
+                renderOwn(a, own, filter);
+            });
+            ch.setSingleLine(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.rightMargin = Ui.dp(a, 6);
+            fr.addView(ch, lp);
+        }
+        Ui.add(own, fr);
+        if (shown.isEmpty()) {
+            own.addView(note(a, all.isEmpty() ? "Henüz kendi dosyan yok." : "Bu filtrede dosya yok."));
+        }
+        for (int i = 0; i < shown.size(); i += 3) {
+            LinearLayout row = Ui.row(a);
+            for (int k = i; k < Math.min(i + 3, shown.size()); k++) {
+                final String u = shown.get(k);
+                ImageView iv = new ImageView(a);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                android.graphics.Bitmap bm = UserMedia.bitmap(a, u, 200, 200);
+                if (bm != null) iv.setImageBitmap(bm);
+                else iv.setBackgroundColor(Ui.CARD2);
+                iv.setOnClickListener(v -> new android.app.AlertDialog.Builder(a, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                        .setTitle("Listeden kaldırılsın mı?")
+                        .setMessage("Bu dosya uygulamanın arka plan listesinden çıkar. Telefondaki asıl dosya silinmez.")
+                        .setPositiveButton("Kaldır", (d, w) -> {
+                            UserMedia.remove(a, u);
+                            renderOwn(a, own, filter);
+                        })
+                        .setNegativeButton("Vazgeç", null).show());
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(a, 100), 1f);
+                lp.rightMargin = Ui.dp(a, 6);
+                row.addView(iv, lp);
+            }
+            for (int k = shown.size(); k < i + 3; k++) row.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));
+            Ui.add(own, row);
+        }
+        if (!all.isEmpty()) {
+            own.addView(note(a, "Bir küçük resme dokunursan o dosya listeden çıkar."));
+            Ui.add(own, Ui.btn(a, "Hepsini listeden kaldır", Ui.CARD2, v -> new android.app.AlertDialog.Builder(a, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                    .setTitle("Tüm liste temizlensin mi?")
+                    .setMessage("Eklediğin tüm resim/videolar uygulamanın arka plan listesinden çıkar; uygulama bunları artık göstermez. "
+                            + "Telefonundaki (Galeri, İndirilenler vb.) dosyalar silinmez.")
+                    .setPositiveButton("Temizle", (d, w) -> {
+                        UserMedia.clear(a);
+                        renderOwn(a, own, filter);
+                    })
+                    .setNegativeButton("Vazgeç", null).show()));
+        }
+    }
+
+    static final String[] DL_NAMES = {"Doğa", "Dağ", "Okyanus", "Şehir gecesi", "Gökyüzü", "Orman", "Spor ve disiplin", "Mimari", "Uzay", "Karışık"};
+    static final String[] DL_KEYS = {"nature", "mountain", "ocean", "city,night", "sky,clouds", "forest", "fitness,running", "architecture", "galaxy,stars", ""};
+
+    static void download(final MainActivity a, final Runnable done) {
+        final int[] cat = {0};
+        LinearLayout box = Ui.col(a);
+        int p = Ui.dp(a, 16);
+        box.setPadding(p, p, p, p);
+        box.addView(note(a, "Seçtiğin kategoriden 6 telifsiz fotoğraf internetten indirilip listene eklenir (flickr/picsum gibi ücretsiz kaynaklar). "
+                + "Kalite ve içerik rastgeledir; beğenmediğini küçük resme dokunup kaldırabilirsin. İnternet gerekir."));
+        box.addView(Ui.spin(a, DL_NAMES, 0, i -> cat[0] = i));
+        new android.app.AlertDialog.Builder(a, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("İnternetten arka plan indir")
+                .setView(box)
+                .setPositiveButton("İndir", (d, w) -> doDownload(a, DL_KEYS[cat[0]], done))
+                .setNegativeButton("Vazgeç", null).show();
+    }
+
+    static void doDownload(final MainActivity a, final String kw, final Runnable done) {
+        a.toast("İndiriliyor… birkaç saniye sürebilir.");
+        new Thread(() -> {
+            int ok = 0;
+            long seed = System.currentTimeMillis();
+            for (int i = 0; i < 6; i++) {
+                String[] urls = {
+                        kw.isEmpty() ? null : "https://loremflickr.com/1080/1920/" + kw + "?lock=" + (seed + i),
+                        "https://picsum.photos/1080/1920?random=" + (seed + i)};
+                for (String u : urls) {
+                    if (u == null) continue;
+                    java.io.File f = new java.io.File(a.getFilesDir(), "wp_" + (seed + i) + ".jpg");
+                    if (fetch(u, f)) {
+                        UserMedia.add(a, "file://" + f.getAbsolutePath());
+                        ok++;
+                        break;
+                    }
+                }
+            }
+            final int n = ok;
+            a.runOnUiThread(() -> {
+                a.toast(n > 0 ? n + " resim eklendi." : "İndirilemedi. İnterneti kontrol et ya da biraz sonra tekrar dene.");
+                done.run();
+            });
+        }).start();
+    }
+
+    static boolean fetch(String u, java.io.File f) {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+            c.setInstanceFollowRedirects(true);
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(20000);
+            if (c.getResponseCode() != 200) return false;
+            java.io.InputStream in = c.getInputStream();
+            java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+            byte[] buf = new byte[16384];
+            int n;
+            long tot = 0;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                tot += n;
+            }
+            out.close();
+            in.close();
+            if (tot < 5000) {
+                f.delete();
+                return false;
+            }
+            return android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath()) != null;
+        } catch (Exception e) {
+            f.delete();
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
         }
     }
 
@@ -125,22 +255,14 @@ public class SettingsUi {
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         iv.setImageBitmap(Notifier.thumb(a, th, 220));
         c.addView(iv, new LinearLayout.LayoutParams(-1, Ui.dp(a, 110)));
-        TextView t = Ui.tv(a, Scenes.NAMES[th], 13, Color.WHITE, true);
+        TextView t = Ui.tv(a, "▶ " + Scenes.NAMES[th], 13, Color.WHITE, true);
         t.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 4));
         c.addView(t);
-        LinearLayout br = Ui.row(a);
-        Ui.addW(br, small(a, "Sabit", th, false));
-        Ui.addW(br, small(a, "Hareketli", th, true));
-        c.addView(br);
-        return c;
-    }
-
-    static View small(final MainActivity a, String s, final int th, final boolean anim) {
-        TextView t = Ui.chip(a, s, anim, v -> {
+        c.setOnClickListener(v -> {
             Quotes.Q q = Quotes.next(a);
-            a.showQuote(q.cat, q.text, q.author, new Random().nextLong(), anim, null, th);
+            a.showQuote(q.cat, q.text, q.author, new Random().nextLong(), true, null, th);
         });
-        return t;
+        return c;
     }
 
     // ------------------------------------------------------------ kilit ekranı
@@ -179,6 +301,12 @@ public class SettingsUi {
             }
             Ui.add(b, r);
         }
+        b.addView(Ui.label(a, "KENDİ ŞARKIMDAN MELODİ"));
+        final LinearLayout cl = Ui.col(a);
+        renderCustom(a, cl);
+        b.addView(cl);
+        Ui.add(b, Ui.btn(a, "➕ Kendi şarkımdan bir bölüm kes", Ui.ACC, v -> CustomSounds.showCutter(a, id -> renderCustom(a, cl))));
+        b.addView(note(a, "Telefondan bir şarkı seçip istediğin bölümü (en fazla 30 sn) melodi yaparsın; görev eklerken melodi listesinde çıkar. Android 10 ve üstü gerekir."));
         b.addView(Ui.label(a, "TİTREŞİMLER"));
         for (int i = 0; i < Sounds.VIB_NAMES.length; i += 2) {
             LinearLayout r = Ui.row(a);
@@ -189,6 +317,21 @@ public class SettingsUi {
             Ui.add(b, r);
         }
         b.addView(note(a, "Her görev için ses ve titreşimi görev eklerken seçersin."));
+    }
+
+    static void renderCustom(final MainActivity a, final LinearLayout cl) {
+        cl.removeAllViews();
+        java.util.List<org.json.JSONObject> l = CustomSounds.list(a);
+        if (l.isEmpty()) cl.addView(note(a, "Henüz kendi melodin yok."));
+        for (final org.json.JSONObject o : l) {
+            LinearLayout r = Ui.row(a);
+            Ui.addW(r, Ui.btn(a, "▶ " + o.optString("name"), Ui.CARD2, v -> Sounds.playUri(a, o.optString("uri"))));
+            r.addView(Ui.btn(a, "🗑", 0xFF7F1D1D, v -> {
+                CustomSounds.remove(a, o.optString("id"));
+                renderCustom(a, cl);
+            }), new LinearLayout.LayoutParams(Ui.dp(a, 56), -2));
+            Ui.add(cl, r);
+        }
     }
 
     // ------------------------------------------------------------ yapay zekâ
@@ -269,9 +412,9 @@ public class SettingsUi {
     // ------------------------------------------------------------ hakkında
 
     static void about(MainActivity a, LinearLayout b) {
-        b.addView(Ui.tv(a, "Hatırlatıcı Koç v3.0\n\n• Görevler: tarihe göre sıralı liste, + ile ekleme, kilit ekranı kartı\n"
+        b.addView(Ui.tv(a, "Hatırlatıcı Koç v3.1\n\n• Görevler: tarihe göre sıralı liste, + ile ekleme, kilit ekranı kartı\n"
                 + "• Koç: çoklu kariyer, kalıcı ilerleme kayıtları, sohbet geçmişi\n"
-                + "• Dil: seviye sınavı, yol haritası, puanlı dilbilgisi, hedef dilde sohbet\n\n"
+                + "• Dil: öğrendiğim diller, 30 soruluk seviye sınavı, yol haritası, dilbilgisi, kelime/cümle listeleri, hedef dilde sohbet\n\n"
                 + "Bu uygulama kişisel kullanım içindir.", 13.5f, Ui.TXT, false));
     }
 }

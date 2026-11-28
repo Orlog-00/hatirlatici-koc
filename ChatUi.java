@@ -31,7 +31,7 @@ public class ChatUi {
         // model bilgisi
         TextView mdl = Ui.tv(a, a.key().isEmpty()
                 ? "⚠ API anahtarı girilmemiş (Ayarlar > Yapay zekâ). Geçmişi okuyabilirsin."
-                : "🤖 Kullanılan model: " + a.modelLabel(), 12, a.key().isEmpty() ? Ui.WARN : Ui.SUB, false);
+                : "✨ Kullanılan model: " + a.modelLabel(), 12, a.key().isEmpty() ? Ui.WARN : Ui.SUB, false);
         mdl.setPadding(0, 0, 0, Ui.dp(a, 6));
         page.addView(mdl);
 

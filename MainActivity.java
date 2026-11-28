@@ -45,6 +45,14 @@ public class MainActivity extends Activity {
         void on(JSONObject o, String err);
     }
 
+    public interface UriCb {
+        void on(Uri u);
+    }
+
+    public interface BoolCb {
+        void on(boolean ok);
+    }
+
     public interface SttCb {
         void partial(String s);
 
@@ -55,7 +63,8 @@ public class MainActivity extends Activity {
 
     FrameLayout root, bodyHost;
     View curBody;
-    TextView fab;
+    View fab;
+    UriCb audioCb;
     LinearLayout nav;
     TextView[] navBtns = new TextView[4];
     View overlay, busyView;
@@ -91,9 +100,23 @@ public class MainActivity extends Activity {
         bodyHost = new FrameLayout(this);
         main.addView(bodyHost, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        fab = Ui.tv(this, "+", 30, Color.WHITE, true);
-        fab.setGravity(Gravity.CENTER);
-        fab.setBackground(Ui.round(this, Ui.ACC, 32));
+        fab = new View(this) {
+            final android.graphics.Paint pp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onDraw(android.graphics.Canvas cv) {
+                float w = getWidth();
+                float h = getHeight();
+                pp.setColor(Ui.ACC);
+                cv.drawCircle(w / 2f, h / 2f, w / 2f, pp);
+                pp.setColor(Color.WHITE);
+                pp.setStrokeWidth(w * 0.09f);
+                pp.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                cv.drawLine(w * 0.32f, h / 2f, w * 0.68f, h / 2f, pp);
+                cv.drawLine(w / 2f, h * 0.32f, w / 2f, h * 0.68f, pp);
+            }
+        };
+        fab.setElevation(Ui.dp(this, 6));
         fab.setVisibility(View.GONE);
         FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(Ui.dp(this, 62), Ui.dp(this, 62));
         fl.gravity = Gravity.BOTTOM | Gravity.END;
@@ -116,6 +139,13 @@ public class MainActivity extends Activity {
         }
         main.addView(nav, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            android.graphics.Rect r = new android.graphics.Rect();
+            root.getWindowVisibleDisplayFrame(r);
+            int full = root.getRootView().getHeight();
+            boolean kb = full > 0 && (full - r.bottom) > full * 0.15f;
+            nav.setVisibility(kb ? View.GONE : View.VISIBLE);
+        });
 
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -174,6 +204,7 @@ public class MainActivity extends Activity {
     }
 
     void setBody(View v) {
+        Ui.resetSections();
         if (curBody != null) bodyHost.removeView(curBody);
         curBody = v;
         bodyHost.addView(v, 0, new FrameLayout.LayoutParams(-1, -1));
@@ -181,7 +212,6 @@ public class MainActivity extends Activity {
     }
 
     public void showFab(String text, Runnable r) {
-        fab.setText(text);
         fab.setVisibility(View.VISIBLE);
         fab.bringToFront();
         fab.setOnClickListener(v -> r.run());
@@ -493,9 +523,38 @@ public class MainActivity extends Activity {
         doSpeak(text, lang);
     }
 
+    /** Telefonun ses motoru bu dili okuyabiliyor mu? */
+    public void ttsSupports(final String lang, final BoolCb cb) {
+        final Runnable check = () -> {
+            try {
+                int r = tts.isLanguageAvailable(Locale.forLanguageTag(lang));
+                cb.on(r >= TextToSpeech.LANG_AVAILABLE);
+            } catch (Exception e) {
+                cb.on(false);
+            }
+        };
+        if (tts == null) {
+            tts = new TextToSpeech(this, st -> {
+                ttsOk = st == TextToSpeech.SUCCESS;
+                if (ttsOk && pendTtsText != null) doSpeak(pendTtsText, pendTtsLang);
+                pendTtsText = null;
+                if (ttsOk) check.run();
+                else cb.on(false);
+            });
+        } else if (ttsOk) {
+            check.run();
+        } else {
+            cb.on(false);
+        }
+    }
+
     void doSpeak(String text, String lang) {
         try {
-            tts.setLanguage(Locale.forLanguageTag(lang));
+            int lr = tts.setLanguage(Locale.forLanguageTag(lang));
+            if (lr == TextToSpeech.LANG_MISSING_DATA || lr == TextToSpeech.LANG_NOT_SUPPORTED) {
+                toast("Telefonun ses motoru bu dili okuyamıyor (ses verisi yüklü değil).");
+                return;
+            }
             tts.setSpeechRate(0.9f);
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u");
         } catch (Exception e) {
@@ -518,6 +577,14 @@ public class MainActivity extends Activity {
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(i, 10);
+    }
+
+    public void pickAudio(UriCb cb) {
+        audioCb = cb;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("audio/*");
+        startActivityForResult(i, 14);
     }
 
     public void createBackup(Runnable after) {
@@ -575,6 +642,9 @@ public class MainActivity extends Activity {
             }
             toast(us.size() + " dosya eklendi.");
             if (afterPick != null) afterPick.run();
+        } else if (req == 14) {
+            Uri u = d.getData();
+            if (u != null && audioCb != null) audioCb.on(u);
         } else if (req == 12) {
             Uri u = d.getData();
             if (u == null) return;

@@ -20,6 +20,7 @@ public class Task {
 
     // duvar kağıdı teması: -1 = ayarlara göre rastgele, 0..N = belirli tema, 100 = kendi dosyalarım
     public int wp = -1;
+    public String csound = "";   // kendi şarkısından kesilmiş melodi kimliği ("" = hazır melodi)
     public boolean completed = false;
     public long completedAt = 0;
 
@@ -48,6 +49,7 @@ public class Task {
         o.put("endHour", endHour);
         o.put("days", days);
         o.put("wp", wp);
+        o.put("csound", csound);
         o.put("completed", completed);
         o.put("completedAt", completedAt);
         return o;
@@ -70,6 +72,7 @@ public class Task {
         t.endHour = o.optInt("endHour", 24);
         t.days = o.optInt("days", 127);
         t.wp = o.optInt("wp", -1);
+        t.csound = o.optString("csound", "");
         t.completed = o.optBoolean("completed", false);
         t.completedAt = o.optLong("completedAt", 0);
         if (t.endHour <= t.startHour) {

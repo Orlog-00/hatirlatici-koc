@@ -34,6 +34,21 @@ public class UserMedia {
         Store.put(c, "media", a.toString());
     }
 
+    public static void remove(Context c, String uri) {
+        List<String> l = list(c);
+        l.remove(uri);
+        JSONArray a = new JSONArray();
+        for (String s : l) a.put(s);
+        Store.put(c, "media", a.toString());
+        if (uri.startsWith("file://")) {
+            try {
+                new java.io.File(Uri.parse(uri).getPath()).delete();
+            } catch (Exception e) {
+                // yoksay
+            }
+        }
+    }
+
     public static void clear(Context c) {
         Store.put(c, "media", "[]");
     }

@@ -297,28 +297,36 @@ public class TasksUi {
         String[] dn = {"Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"};
         for (int i = 0; i < 7; i++) {
             final int bit = 1 << i;
-            final TextView ch = Ui.chip(a, dn[i], (days[0] & bit) != 0, null);
+            final TextView ch = Ui.dayChip(a, dn[i], (days[0] & bit) != 0);
             ch.setOnClickListener(v -> {
                 days[0] ^= bit;
                 if ((days[0] & 127) == 0) days[0] = bit;
                 ch.setBackground(Ui.round(a, (days[0] & bit) != 0 ? Ui.ACC : Ui.CARD2, 20));
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            lp.rightMargin = Ui.dp(a, 4);
+            lp.rightMargin = Ui.dp(a, 3);
             dayRow.addView(ch, lp);
         }
         Ui.add(pg, dayRow);
 
         pg.addView(Ui.label(a, "SES VE TİTREŞİM"));
-        Ui.add(pg, Ui.spin(a, Sounds.NAMES, sel[1], i -> {
-            sel[1] = i;
-            Sounds.preview(a, i, -1);
-        }));
+        final String[] cs = {ex == null ? "" : ex.csound};
+        final LinearLayout soundBox = Ui.col(a);
+        soundRow(a, soundBox, sel, cs);
+        Ui.add(pg, soundBox);
         Ui.add(pg, Ui.spin(a, Sounds.VIB_NAMES, sel[2], i -> {
             sel[2] = i;
             Sounds.preview(a, -1, i);
         }));
-        Ui.add(pg, Ui.btn(a, "▶ Seçili sesi ve titreşimi dene", Ui.CARD2, v -> Sounds.preview(a, sel[1], sel[2])));
+        Ui.add(pg, Ui.btn(a, "▶ Seçili sesi ve titreşimi dene", Ui.CARD2, v -> {
+            if (cs[0].isEmpty()) {
+                Sounds.preview(a, sel[1], sel[2]);
+            } else {
+                String u = CustomSounds.uriOf(a, cs[0]);
+                if (u != null) Sounds.playUri(a, u);
+                Sounds.preview(a, -1, sel[2]);
+            }
+        }));
 
         pg.addView(Ui.label(a, "ARKA PLAN (DUVAR KAĞIDI)"));
         final ImageView prev = new ImageView(a);
@@ -390,6 +398,7 @@ public class TasksUi {
             t.deadline = deadline;
             t.everyMs = ms;
             t.sound = sel[1];
+            t.csound = cs[0];
             t.vib = sel[2];
             t.startHour = hrs[0];
             t.endHour = hrs[1];
@@ -403,6 +412,39 @@ public class TasksUi {
             a.toast("Kaydedildi. İlk uyarı: " + Ui.fmtShort(t.next));
             show(a);
         }));
+    }
+
+    /** Ses seçimi: hazır melodiler + kendi kestiklerim + "Kendi şarkımdan kes". */
+    static void soundRow(final MainActivity a, final LinearLayout box, final int[] sel, final String[] cs) {
+        box.removeAllViews();
+        final String[] base = Sounds.allNames(a);
+        final String[] names = new String[base.length + 1];
+        System.arraycopy(base, 0, names, 0, base.length);
+        names[base.length] = "➕ Kendi şarkımdan kes…";
+        int cur = sel[1];
+        final List<org.json.JSONObject> cl = CustomSounds.list(a);
+        if (!cs[0].isEmpty()) {
+            for (int i = 0; i < cl.size(); i++) if (cs[0].equals(cl.get(i).optString("id"))) cur = Sounds.NAMES.length + i;
+        }
+        box.addView(Ui.spin(a, names, cur, i -> {
+            if (i == names.length - 1) {
+                CustomSounds.showCutter(a, id -> {
+                    cs[0] = id;
+                    soundRow(a, box, sel, cs);
+                });
+                soundRow(a, box, sel, cs);
+                return;
+            }
+            if (i < Sounds.NAMES.length) {
+                cs[0] = "";
+                sel[1] = i;
+                Sounds.preview(a, i, -1);
+            } else {
+                org.json.JSONObject o = cl.get(i - Sounds.NAMES.length);
+                cs[0] = o.optString("id");
+                Sounds.playUri(a, o.optString("uri"));
+            }
+        }), new LinearLayout.LayoutParams(-1, -2));
     }
 
     static String[] hourNames(int from, int to) {
