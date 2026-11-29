@@ -36,3 +36,19 @@ android {
         }
     }
 }
+
+// Widget dosyaları (w_*.xml -> res/xml, l_*.xml -> res/layout) depo kökünde duruyorsa
+// derleme sırasında buradan otomatik doğru klasöre kopyalanır; build.yml değişmese de çalışır.
+def genRes = new File(layout.buildDirectory.get().asFile, 'genres')
+genRes.deleteDir()
+[['w_', 'xml'], ['l_', 'layout']].each { pair ->
+    def files = rootProject.projectDir.listFiles()
+    if (files != null) {
+        files.findAll { it.isFile() && it.name.startsWith(pair[0]) && it.name.endsWith('.xml') }.each { f ->
+            def d = new File(genRes, pair[1])
+            d.mkdirs()
+            new File(d, f.name).bytes = f.bytes
+        }
+    }
+}
+android.sourceSets.main.res.srcDir genRes
