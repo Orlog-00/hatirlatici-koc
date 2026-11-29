@@ -111,6 +111,7 @@ public class LangUi {
             o.put("lang", lang);
             o.put("started", System.currentTimeMillis());
             append(a, ACTIVE, o);
+            DailyReceiver.schedule(a);
         } catch (Exception e) {
             // yoksay
         }
@@ -124,6 +125,7 @@ public class LangUi {
             if (o != null && o.optInt("lang", -1) != lang) out.put(o);
         }
         Store.putArr(a, ACTIVE, out);
+        DailyReceiver.schedule(a);
     }
 
     static void saveLesson(MainActivity a, int lang, String lv, String topic, int correct, int total, int xp) {

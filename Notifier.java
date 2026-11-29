@@ -180,6 +180,15 @@ public class Notifier {
         return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    static Notification.Action action(Context c, String title, String act, String taskId, int k) {
+        Intent i = new Intent(c, ActionReceiver.class);
+        i.setAction(act);
+        i.putExtra("id", taskId);
+        PendingIntent p = PendingIntent.getBroadcast(c, (taskId + act).hashCode() + k, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_notif), title, p).build();
+    }
+
     // ----------------------------------------------------------- görev uyarısı
 
     public static void show(Context c, Task t, boolean fin) {
@@ -206,6 +215,8 @@ public class Notifier {
                     .setAutoCancel(true)
                     .setCategory(Notification.CATEGORY_REMINDER)
                     .setVisibility(Notification.VISIBILITY_PUBLIC);
+            b.addAction(action(c, "✅ Yaptım", "koc.DONE", t.id, 1));
+            if (!fin) b.addAction(action(c, "⏰ 10 dk ertele", "koc.SNOOZE", t.id, 2));
             if ("1".equals(Store.get(c, "fullscreen", "0"))) b.setFullScreenIntent(open, true);
             nm(c).notify(t.id.hashCode(), b.build());
 
@@ -250,6 +261,7 @@ public class Notifier {
 
     public static void updateTaskCard(Context c) {
         NotificationManager m = nm(c);
+        Widget.refresh(c);
         if (!"1".equals(Store.get(c, "taskcard", "1"))) {
             m.cancel(TASKS_ID);
             return;
@@ -268,7 +280,7 @@ public class Notifier {
             }
         });
         Notification.InboxStyle st = new Notification.InboxStyle();
-        int n = Math.min(5, act.size());
+        int n = Math.min(3, act.size());
         for (int i = 0; i < n; i++) {
             Task t = act.get(i);
             st.addLine("• " + t.title + "  —  " + Ui.remain(t.deadline - now));
@@ -276,12 +288,14 @@ public class Notifier {
         if (act.size() > n) st.addLine("+" + (act.size() - n) + " görev daha");
         st.setSummaryText(act.size() + " aktif görev");
         String chId = quietChannel(c, "tasks", "Görevlerim kartı", NotificationManager.IMPORTANCE_LOW);
+        int streak = Progress.streak(c);
         Notification nt = new Notification.Builder(c, chId)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("Görevlerim")
+                .addAction(action(c, "✅ Yaptım: " + (act.get(0).title.length() > 18 ? act.get(0).title.substring(0, 18) + "…" : act.get(0).title), "koc.DONE", act.get(0).id, 3))
+                .setContentTitle("Görevlerim" + (streak > 0 ? "  ·  🔥 " + streak + " gün" : ""))
                 .setContentText(act.get(0).title + " — " + Ui.remain(act.get(0).deadline - now))
                 .setStyle(st)
-                .setContentIntent(openIntent(c, 'b', null, null, 0, false, null, -1, 7778, 0))
+                .setContentIntent(openIntent(c, 'b', null, null, 0, false, null, -1, 7778, 1))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)

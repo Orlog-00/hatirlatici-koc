@@ -27,6 +27,7 @@ public class SettingsUi {
 
         notif(a, Ui.section(a, pg, "set_notif", "🔔 Bildirim ve alarm", "İzinler, tam ekran uyarı, test"));
         wallpaper(a, Ui.section(a, pg, "set_wp", "🖼 Arka plan / duvar kağıdı", "Hareketli temalar, kendi dosyaların, internetten indir"));
+        look(a, Ui.section(a, pg, "set_look", "🎨 Görünüm ve günlük hedefler", "Vurgu rengi, dil hedefi, widget"));
         lock(a, Ui.section(a, pg, "set_lock", "🔒 Kilit ekranı", "Söz kartı ve görev kartı"));
         sounds(a, Ui.section(a, pg, "set_snd", "🎵 Sesler ve titreşimler", Sounds.NAMES.length + " melodi, " + Sounds.VIB_NAMES.length + " titreşim, kendi şarkından melodi"));
         ai(a, Ui.section(a, pg, "set_ai", "✨ Yapay zekâ", a.key().isEmpty() ? "API anahtarı girilmemiş" : "Model: " + a.modelLabel()));
@@ -263,6 +264,59 @@ public class SettingsUi {
             a.showQuote(q.cat, q.text, q.author, new Random().nextLong(), true, null, th);
         });
         return c;
+    }
+
+    // ------------------------------------------------------------ görünüm ve hedefler
+
+    static void look(final MainActivity a, LinearLayout b) {
+        b.addView(Ui.label(a, "VURGU RENGİ"));
+        int cur = 0;
+        try {
+            cur = Integer.parseInt(Store.get(a, "accent", "0"));
+        } catch (Exception e) {
+            // 0
+        }
+        LinearLayout row = Ui.row(a);
+        for (int i = 0; i < Ui.ACC_NAMES.length; i++) {
+            final int k = i;
+            TextView ch = Ui.tv(a, Ui.ACC_NAMES[i], 12, Color.WHITE, true);
+            ch.setGravity(android.view.Gravity.CENTER);
+            ch.setSingleLine(true);
+            ch.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 12));
+            ch.setBackground(Ui.round(a, Ui.ACC_COLS[i], 12));
+            ch.setAlpha(i == cur ? 1f : 0.45f);
+            ch.setOnClickListener(v -> {
+                Store.put(a, "accent", String.valueOf(k));
+                Ui.loadAccent(a);
+                a.toast("Renk değişti.");
+                Ui.OPEN.add("set_look");
+                a.showTab(4);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.rightMargin = Ui.dp(a, 5);
+            row.addView(ch, lp);
+        }
+        Ui.add(b, row);
+
+        b.addView(Ui.label(a, "GÜNLÜK DİL HEDEFİ"));
+        String[] gl = {"Günde 1 ders/alıştırma", "Günde 2", "Günde 3", "Günde 4", "Günde 5"};
+        Ui.add(b, Ui.spin(a, gl, Progress.langGoal(a) - 1, i -> Store.put(a, "lang_goal", String.valueOf(i + 1))));
+        b.addView(Ui.toggle(a, "Hedef bitmediyse akşam hatırlat", "1".equals(Store.get(a, "lang_remind", "1")), on -> {
+            Store.put(a, "lang_remind", on ? "1" : "0");
+            DailyReceiver.schedule(a);
+        }));
+        String[] hs = new String[17];
+        for (int i = 0; i < 17; i++) hs[i] = String.format("Saat %02d:00", i + 7);
+        Ui.add(b, Ui.spin(a, hs, DailyReceiver.hour(a) - 7, i -> {
+            Store.put(a, "lang_hour", String.valueOf(i + 7));
+            DailyReceiver.schedule(a);
+        }));
+        b.addView(note(a, "Hatırlatma sadece en az bir dil öğrenmeye başladıysan gelir."));
+
+        b.addView(Ui.label(a, "ANA EKRAN WİDGET'I"));
+        b.addView(note(a, "Telefonun ana ekranında boş bir yere uzun bas > Widget'lar > Hatırlatıcı Koç. Seri, günün sözü ve en yakın 3 görevi gösterir."));
+        b.addView(Ui.label(a, "KARŞILAMAYI TEKRAR GÖR"));
+        Ui.add(b, Ui.btn(a, "İlk açılış ekranını göster", Ui.CARD2, v -> Onboarding.show(a, 0)));
     }
 
     // ------------------------------------------------------------ kilit ekranı

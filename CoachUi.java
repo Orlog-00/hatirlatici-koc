@@ -223,6 +223,7 @@ public class CoachUi {
         Ui.add(pg, sr);
 
         Ui.add(pg, Ui.btn(a, "📊 Haftalık değerlendirme yap", 0xFF7C3AED, v -> weeklyEval(a, id, o.optString("name"))));
+        Ui.add(pg, Ui.btn(a, "🧩 Bu hafta için görev öner", 0xFF0E7490, v -> suggestTasks(a, id, o.optString("name"))));
 
         // geçmiş haftalık değerlendirmeler (değiştirilemez)
         JSONArray wk = Store.arr(a, WEEKLY);
@@ -303,6 +304,72 @@ public class CoachUi {
             }
             Store.putArr(a, keys[k], out);
         }
+    }
+
+    /** Koç, kariyer hedefi ve son kayıtlara göre görev önerir; seçtiklerin Görevler'e eklenir. */
+    static void suggestTasks(final MainActivity a, final String id, final String name) {
+        if (a.key().isEmpty()) {
+            a.toast("Önce Ayarlar > Yapay zekâ bölümüne API anahtarını gir.");
+            return;
+        }
+        JSONObject c = career(a, id);
+        StringBuilder sb = new StringBuilder();
+        List<JSONObject> es = entries(a, id);
+        for (int i = Math.max(0, es.size() - 3); i < es.size(); i++) {
+            JSONObject e = es.get(i);
+            sb.append("- %").append(e.optInt("pct")).append(" tempo ").append(e.optInt("tempo")).append(": ")
+                    .append(e.optString("did")).append(" | takıldığı: ").append(e.optString("block")).append("\n");
+        }
+        String user = "Career: " + name + "\nGoal: " + (c == null ? "" : c.optString("goal")) + "\nRecent progress notes:\n" + sb
+                + "\nSuggest 4 concrete tasks for the coming week that fit this person. Each task: a short TURKISH title (max 60 chars, specific and doable), "
+                + "and 'days' = how many days from now it should be finished (1-7). JSON only: {\"tasks\":[{\"title\":\"..\",\"days\":3}]}";
+        a.aiJson("You are a practical career coach. Output ONLY valid JSON.", user, 800, "Görev önerileri hazırlanıyor…", (o, err) -> {
+            org.json.JSONArray ta = o == null ? null : o.optJSONArray("tasks");
+            if (ta == null || ta.length() == 0) {
+                if (err == null) a.toast("Öneri alınamadı, tekrar dene.");
+                return;
+            }
+            final List<String> titles = new ArrayList<>();
+            final List<Integer> days = new ArrayList<>();
+            final List<Boolean> pick = new ArrayList<>();
+            for (int i = 0; i < ta.length(); i++) {
+                JSONObject t = ta.optJSONObject(i);
+                if (t == null || t.optString("title").isEmpty()) continue;
+                titles.add(t.optString("title"));
+                days.add(Math.max(1, Math.min(7, t.optInt("days", 3))));
+                pick.add(true);
+            }
+            LinearLayout pg = a.pageCol("Önerilen görevler", () -> careerPage(a, id));
+            pg.addView(Ui.tv(a, "İstediklerini işaretli bırak; eklenenler günde bir hatırlatır, süre sonunda biter.", 13, Ui.SUB, false));
+            for (int i = 0; i < titles.size(); i++) {
+                final int k = i;
+                pg.addView(Ui.toggle(a, titles.get(i) + "  (" + days.get(i) + " gün)", true, on -> pick.set(k, on)));
+            }
+            Ui.add(pg, Ui.btn(a, "Seçilenleri görev olarak ekle", 0xFF047857, v -> {
+                List<Task> ts = Store.tasks(a);
+                long now = System.currentTimeMillis();
+                int added = 0;
+                for (int i = 0; i < titles.size(); i++) {
+                    if (!pick.get(i)) continue;
+                    Task t = new Task();
+                    t.id = UUID.randomUUID().toString();
+                    t.title = titles.get(i);
+                    t.created = now;
+                    t.deadline = now + days.get(i) * 86400000L;
+                    t.everyMs = 86400000L;
+                    t.startHour = 9;
+                    t.endHour = 21;
+                    t.next = Math.min(t.adjust(now + 3600000L), t.deadline);
+                    ts.add(t);
+                    Scheduler.schedule(a, t);
+                    added++;
+                }
+                Store.saveTasks(a, ts);
+                Notifier.updateTaskCard(a);
+                a.toast(added + " görev eklendi.");
+                a.showTab(1);
+            }));
+        });
     }
 
     static void weeklyEval(final MainActivity a, final String id, final String name) {

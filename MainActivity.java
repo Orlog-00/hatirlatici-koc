@@ -66,7 +66,8 @@ public class MainActivity extends Activity {
     View fab;
     UriCb audioCb;
     LinearLayout nav;
-    TextView[] navBtns = new TextView[4];
+    TextView[] navBtns = new TextView[5];
+    boolean noNav = false;
     View overlay, busyView;
     TextView busyTxt;
     int tab = 0;
@@ -82,11 +83,12 @@ public class MainActivity extends Activity {
     String pendTtsText, pendTtsLang;
     VideoView video;
 
-    static final String[] NAV = {"📋 Görevler", "🎯 Koç", "🌍 Dil", "⚙ Ayarlar"};
+    static final String[] NAV = {"🏠 Bugün", "📋 Görevler", "🎯 Koç", "🌍 Dil", "⚙ Ayarlar"};
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Ui.loadAccent(this);
         getWindow().setStatusBarColor(Ui.BG);
         getWindow().setNavigationBarColor(Ui.CARD);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -127,9 +129,9 @@ public class MainActivity extends Activity {
         nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackgroundColor(Ui.CARD);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             final int idx = i;
-            TextView t = Ui.tv(this, NAV[i], 12.5f, Ui.SUB, true);
+            TextView t = Ui.tv(this, NAV[i], 11.5f, Ui.SUB, true);
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
             t.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
@@ -144,7 +146,7 @@ public class MainActivity extends Activity {
             root.getWindowVisibleDisplayFrame(r);
             int full = root.getRootView().getHeight();
             boolean kb = full > 0 && (full - r.bottom) > full * 0.15f;
-            nav.setVisibility(kb ? View.GONE : View.VISIBLE);
+            nav.setVisibility(kb || noNav ? View.GONE : View.VISIBLE);
         });
 
         if (Build.VERSION.SDK_INT >= 33
@@ -160,8 +162,66 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             // yoksay
         }
+        try {
+            DailyReceiver.schedule(this);
+            Widget.refresh(this);
+        } catch (Exception e) {
+            // yoksay
+        }
         showTab(0);
         handleIntent(getIntent());
+        if (!"1".equals(Store.get(this, "onboarded", "0"))) Onboarding.show(this, 0);
+    }
+
+    /** Küçük konfeti kutlaması. */
+    public void celebrate(String msg) {
+        final View cf = new View(this) {
+            final long t0 = System.currentTimeMillis();
+            final float[] x = new float[60], y = new float[60], vx = new float[60], vy = new float[60];
+            final int[] col = new int[60];
+            final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            boolean init;
+
+            @Override
+            protected void onDraw(android.graphics.Canvas cv) {
+                int w = getWidth(), h = getHeight();
+                int[] pal = {0xFFFBBF24, 0xFFEC4899, 0xFF34D399, 0xFF8B5CF6, 0xFF38BDF8};
+                java.util.Random r = new java.util.Random(7);
+                if (!init) {
+                    for (int i = 0; i < 60; i++) {
+                        x[i] = w * (0.15f + 0.7f * r.nextFloat());
+                        y[i] = h * 0.35f;
+                        vx[i] = (r.nextFloat() - 0.5f) * 1400f;
+                        vy[i] = -400f - r.nextFloat() * 1100f;
+                        col[i] = pal[i % pal.length];
+                    }
+                    init = true;
+                }
+                float t = (System.currentTimeMillis() - t0) / 1000f;
+                for (int i = 0; i < 60; i++) {
+                    float px = x[i] + vx[i] * t;
+                    float py = y[i] + vy[i] * t + 1500f * t * t * 0.5f;
+                    p.setColor(col[i]);
+                    p.setAlpha((int) (255 * Math.max(0f, 1f - t / 1.6f)));
+                    cv.drawRect(px, py, px + 14f, py + 8f, p);
+                }
+                if (t < 1.6f) postInvalidateOnAnimation();
+            }
+        };
+        final TextView tv = Ui.tv(this, msg, 17, Color.WHITE, true);
+        tv.setBackground(Ui.round(this, 0xE60F1020, 16));
+        tv.setPadding(Ui.dp(this, 18), Ui.dp(this, 12), Ui.dp(this, 18), Ui.dp(this, 12));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
+        lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+        lp.topMargin = Ui.dp(this, 90);
+        bodyHost.addView(cf, new FrameLayout.LayoutParams(-1, -1));
+        bodyHost.addView(tv, lp);
+        tv.setAlpha(0f);
+        tv.animate().alpha(1f).setDuration(200).start();
+        tv.postDelayed(() -> {
+            bodyHost.removeView(cf);
+            bodyHost.removeView(tv);
+        }, 1800);
     }
 
     @Override
@@ -195,11 +255,12 @@ public class MainActivity extends Activity {
     public void showTab(int i) {
         tab = i;
         back = null;
-        for (int k = 0; k < 4; k++) navBtns[k].setTextColor(k == i ? Color.WHITE : Ui.SUB);
-        for (int k = 0; k < 4; k++) navBtns[k].setBackgroundColor(k == i ? Ui.CARD2 : Ui.CARD);
-        if (i == 0) TasksUi.show(this);
-        else if (i == 1) CoachUi.show(this);
-        else if (i == 2) LangUi.show(this);
+        for (int k = 0; k < 5; k++) navBtns[k].setTextColor(k == i ? Color.WHITE : Ui.SUB);
+        for (int k = 0; k < 5; k++) navBtns[k].setBackgroundColor(k == i ? Ui.CARD2 : Ui.CARD);
+        if (i == 0) TodayUi.show(this);
+        else if (i == 1) TasksUi.show(this);
+        else if (i == 2) CoachUi.show(this);
+        else if (i == 3) LangUi.show(this);
         else SettingsUi.show(this);
     }
 
@@ -208,6 +269,9 @@ public class MainActivity extends Activity {
         if (curBody != null) bodyHost.removeView(curBody);
         curBody = v;
         bodyHost.addView(v, 0, new FrameLayout.LayoutParams(-1, -1));
+        v.setAlpha(0f);
+        v.setTranslationY(Ui.dp(this, 18));
+        v.animate().alpha(1f).translationY(0f).setDuration(230).start();
         fab.setVisibility(View.GONE);
     }
 

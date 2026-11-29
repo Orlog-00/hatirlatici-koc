@@ -134,13 +134,8 @@ public class TasksUi {
         final String id = t.id;
         if (st == Task.ACTIVE) {
             Ui.addW(r, Ui.btn(a, "✔ Tamamladım", 0xFF047857, v -> {
-                update(a, id, x -> {
-                    x.completed = true;
-                    x.completedAt = System.currentTimeMillis();
-                    x.active = false;
-                    Scheduler.cancel(a, x);
-                });
-                a.toast("Tebrikler! 🎉");
+                Progress.completeTask(a, id);
+                a.celebrate("Tebrikler! Görev tamamlandı");
                 show(a);
             }));
             Ui.addW(r, Ui.btn(a, "⏸", Ui.CARD2, v -> {

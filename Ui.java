@@ -26,8 +26,20 @@ import java.util.Locale;
 /** Kod ile arayüz kurmak için küçük yardımcılar (XML yok). */
 public class Ui {
     public static final int BG = 0xFF0F1020, CARD = 0xFF1B1D36, CARD2 = 0xFF2A2D52, TXT = 0xFFF2F3FF,
-            SUB = 0xFFA3A7CC, ACC = 0xFF8B5CF6, ACC2 = 0xFFEC4899, OK = 0xFF34D399, WARN = 0xFFFBBF24,
-            BAD = 0xFFF87171;
+            SUB = 0xFFA3A7CC, OK = 0xFF34D399, WARN = 0xFFFBBF24, BAD = 0xFFF87171;
+    public static int ACC = 0xFF8B5CF6, ACC2 = 0xFFEC4899;
+
+    public static final String[] ACC_NAMES = {"Mor", "Mavi", "Yeşil", "Turuncu", "Pembe"};
+    public static final int[] ACC_COLS = {0xFF8B5CF6, 0xFF3B82F6, 0xFF10B981, 0xFFF97316, 0xFFEC4899};
+
+    public static void loadAccent(Context c) {
+        try {
+            int i = Integer.parseInt(Store.get(c, "accent", "0"));
+            if (i >= 0 && i < ACC_COLS.length) ACC = ACC_COLS[i];
+        } catch (Exception e) {
+            // varsayılan
+        }
+    }
 
     public interface Sel {
         void on(int i);
@@ -94,6 +106,12 @@ public class Ui {
         b.setMinHeight(dp(c, 44));
         b.setMinimumHeight(dp(c, 44));
         b.setOnClickListener(l);
+        b.setOnTouchListener((v, ev) -> {
+            int a = ev.getAction();
+            if (a == android.view.MotionEvent.ACTION_DOWN) v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).start();
+            else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+            return false;
+        });
         return b;
     }
 
