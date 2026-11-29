@@ -12,6 +12,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.media.AudioAttributes;
 import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -163,8 +165,8 @@ public class Notifier {
         return id;
     }
 
-    public static PendingIntent openIntent(Context c, char cat, String text, String author, long seed,
-                                           boolean anim, String uri, int theme, int req, int tab) {
+    public static Intent openRaw(Context c, char cat, String text, String author, long seed,
+                                 boolean anim, String uri, int theme, int tab, boolean alarm) {
         Intent i = new Intent(c, MainActivity.class);
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         if (text != null) {
@@ -177,7 +179,19 @@ public class Notifier {
             i.putExtra("theme", theme);
         }
         if (tab >= 0) i.putExtra("tab", tab);
-        return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (alarm) i.putExtra("alarm", true);
+        return i;
+    }
+
+    public static PendingIntent openIntent(Context c, char cat, String text, String author, long seed,
+                                           boolean anim, String uri, int theme, int req, int tab) {
+        return PendingIntent.getActivity(c, req, openRaw(c, cat, text, author, seed, anim, uri, theme, tab, false),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Başka uygulamaların üstünde gösterme izni var mı (uyarıda ekranı doğrudan kaplamak için). */
+    public static boolean canOverlay(Context c) {
+        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c);
     }
 
     static Notification.Action action(Context c, String title, String act, String taskId, int k) {
@@ -201,7 +215,9 @@ public class Notifier {
             Bitmap big = Wallpaper.compose(bg, q.text, q.author, 960, 540);
             Bitmap small = roundCrop(bg, 160);
             int req = (t.id + seed).hashCode();
-            PendingIntent open = openIntent(c, q.cat, q.text, q.author, seed, pk.anim, pk.uri, pk.theme, req, -1);
+            PendingIntent open = PendingIntent.getActivity(c, req,
+                    openRaw(c, q.cat, q.text, q.author, seed, pk.anim, pk.uri, pk.theme, -1, true),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             String chId = t.csound.isEmpty() ? channel(c, t.sound, t.vib) : channelCustom(c, t.csound, t.vib);
 
             Notification.Builder b = new Notification.Builder(c, chId)
@@ -217,8 +233,17 @@ public class Notifier {
                     .setVisibility(Notification.VISIBILITY_PUBLIC);
             b.addAction(action(c, "✅ Yaptım", "koc.DONE", t.id, 1));
             if (!fin) b.addAction(action(c, "⏰ 10 dk ertele", "koc.SNOOZE", t.id, 2));
-            if ("1".equals(Store.get(c, "fullscreen", "0"))) b.setFullScreenIntent(open, true);
+            boolean fs = "1".equals(Store.get(c, "fullscreen", "1"));
+            if (fs) b.setFullScreenIntent(open, true);
             nm(c).notify(t.id.hashCode(), b.build());
+            // izin varsa duvar kağıdı + söz ekranı doğrudan açılır, sen "Kapat"a basana kadar kalır
+            if (fs && canOverlay(c)) {
+                try {
+                    c.startActivity(openRaw(c, q.cat, q.text, q.author, seed, pk.anim, pk.uri, pk.theme, -1, true));
+                } catch (Exception e) {
+                    // bildirim yine de gösterildi
+                }
+            }
 
             if ("1".equals(Store.get(c, "lockcard", "0"))) lockCard(c, q, seed + 1);
         } catch (Exception e) {

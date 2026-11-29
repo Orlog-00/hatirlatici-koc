@@ -356,7 +356,7 @@ public class LangUi {
         }));
     }
 
-    static final String EXAMINER = "You are an expert CEFR language examiner. Output ONLY valid JSON, no markdown, no commentary.";
+    static final String EXAMINER = "You are an expert CEFR language examiner. Output ONLY valid JSON, no markdown, no commentary. Never use double-quote characters inside string values (use single quotes).";
 
     static void examGrammar(final MainActivity a, final Ex ex, final int part) {
         String user = "Create part " + part + " of 2 of a placement test for learners of " + EN[ex.lang] + ". Write exactly 15 multiple-choice questions: "
@@ -761,7 +761,7 @@ public class LangUi {
         }
         String user = "Teach a grammar lesson for a Turkish-speaking learner of " + EN[lang] + " at CEFR level " + LV[li]
                 + ". Topic (in Turkish): \"" + topic + "\". If this topic does not exist in " + EN[lang]
-                + ", teach the closest equivalent concept in that language. Return JSON with: "
+                + ", teach the closest equivalent concept in that language. Return JSON (never use double-quote characters inside string values) with: "
                 + "'explain' (TURKISH: a clear, friendly explanation with the rule and a small list of forms, max 220 words, plain text, no markdown symbols like ** or #); "
                 + "'examples' (exactly 6 objects {t: example sentence in " + EN[lang] + ", tr: Turkish translation}); "
                 + "'mistakes' (3 common mistakes Turkish speakers make on this topic, each in Turkish, showing the wrong sentence, the corrected sentence and a short reason); "
@@ -1066,18 +1066,28 @@ public class LangUi {
         final boolean words = "w".equals(kind);
         StringBuilder skip = new StringBuilder();
         for (int i = 0; i < have.length() && i < 150; i++) skip.append(have.optJSONObject(i) == null ? "" : have.optJSONObject(i).optString("w")).append("; ");
-        String user = "List the 30 most frequently used " + (words ? EN[lang] + " words (a mix of nouns, verbs, adjectives, adverbs; no duplicates)"
+        String user = "List the 20 most frequently used " + (words ? EN[lang] + " words (a mix of nouns, verbs, adjectives, adverbs; no duplicates)"
                 : EN[lang] + " sentences and fixed expressions people say most in daily life") + " that a learner at CEFR level " + LV[li] + " should know. "
                 + (skip.length() > 0 ? "Do NOT repeat any of these: " + skip + ". " : "")
                 + "For each item give: w = the " + (words ? "word (with article if the language uses one)" : "sentence/expression") + " in " + EN[lang]
                 + ", tr = Turkish meaning, ex = a short example sentence in " + EN[lang] + (words ? "" : " (may be empty)") + ", extr = Turkish translation of the example. JSON: "
-                + "{\"items\":[{\"w\":\"..\",\"tr\":\"..\",\"ex\":\"..\",\"extr\":\"..\"}]}";
-        a.aiJson("You are a language teacher. Output ONLY valid JSON, no markdown.", user, 6000, "Liste hazırlanıyor…", (o, err) -> {
+                + "{\"items\":[{\"w\":\"..\",\"tr\":\"..\",\"ex\":\"..\",\"extr\":\"..\"}]} "
+                + "Never use double-quote characters inside the values (use single quotes if needed), so the JSON stays valid.";
+        a.aiJson("You are a language teacher. Output ONLY valid JSON, no markdown.", user, 5000, "Liste hazırlanıyor…", (o, err) -> {
             JSONArray n = o == null ? null : o.optJSONArray("items");
+            if (n == null && o != null) {
+                java.util.Iterator<String> ks = o.keys();
+                while (ks.hasNext() && n == null) n = o.optJSONArray(ks.next());
+            }
             if (n == null || n.length() == 0) {
-                if (err == null) a.toast("Liste hazırlanamadı, tekrar dene.");
-                if (have.length() > 0) vocabList(a, lang, li, kind);
-                else vocabHome(a, li);
+                new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                        .setTitle("Liste hazırlanamadı")
+                        .setMessage(err != null ? err : "Yapay zekâ boş yanıt verdi.")
+                        .setPositiveButton("Tekrar dene", (dg, w) -> vocabGenerate(a, lang, li, kind))
+                        .setNegativeButton("Geri", (dg, w) -> {
+                            if (have.length() > 0) vocabList(a, lang, li, kind);
+                            else vocabHome(a, li);
+                        }).show();
                 return;
             }
             try {
@@ -1186,6 +1196,19 @@ public class LangUi {
         }
     }
 
+    // sohbet ekranı yazıları: {yazı kutusu ipucu, gönder, yazıyor}
+    static final String[][] CHAT_UI = {
+            {"Write your message…", "Send", "…typing"},
+            {"Schreibe deine Nachricht…", "Senden", "…schreibt"},
+            {"Écris ton message…", "Envoyer", "…écrit"},
+            {"Escribe tu mensaje…", "Enviar", "…escribiendo"},
+            {"Scrivi il tuo messaggio…", "Invia", "…sta scrivendo"},
+            {"Напиши сообщение…", "Отправить", "…печатает"},
+            {"メッセージを入力…", "送信", "…入力中"},
+            {"메시지를 입력하세요…", "보내기", "…입력 중"},
+            {"اكتب رسالتك…", "إرسال", "…يكتب"}
+    };
+
     static void openChat(final MainActivity a, String sid) {
         JSONObject s = Sessions.find(a, CHATS, sid);
         if (s == null) {
@@ -1207,7 +1230,8 @@ public class LangUi {
                 + "If the learner makes a mistake, continue naturally and add a new last line starting with '✏️' that gives the corrected version in very simple "
                 + L + ". The learner's text may come from speech recognition, so ignore tiny recognition glitches.";
         ChatUi.build(a, page, CHATS, sid, () -> sys,
-                "Start the conversation now. Write ONLY in " + L + ": greet me briefly and begin the scenario with your first question.", TAGS[lang], TAGS[lang]);
+                "Start the conversation now. Write ONLY in " + L + ": greet me briefly and begin the scenario with your first question.", TAGS[lang], TAGS[lang],
+                CHAT_UI[lang], lang == 0 ? "Reply only in English." : "Reply ONLY in " + L + " (not in English, not in Turkish).");
     }
 
     // ------------------------------------------------------------ geçmiş

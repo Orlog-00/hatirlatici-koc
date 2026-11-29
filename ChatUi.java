@@ -28,6 +28,16 @@ public class ChatUi {
      */
     public static void build(final MainActivity a, LinearLayout page, final String key, final String sid,
                              final Sys sys, final String opening, final String ttsLang, final String sttLang) {
+        build(a, page, key, sid, sys, opening, ttsLang, sttLang, null, "");
+    }
+
+    /**
+     * @param ui     {yazı kutusu ipucu, gönder düğmesi, "yazıyor" yazısı}: sohbet dilinde gösterilir (null ise Türkçe)
+     * @param suffix her kullanıcı mesajının sonuna gizlice eklenen hatırlatma (örn. "Reply only in German.")
+     */
+    public static void build(final MainActivity a, LinearLayout page, final String key, final String sid,
+                             final Sys sys, final String opening, final String ttsLang, final String sttLang,
+                             final String[] ui, final String suffix) {
         // model bilgisi
         TextView mdl = Ui.tv(a, a.key().isEmpty()
                 ? "⚠ API anahtarı girilmemiş (Ayarlar > Yapay zekâ). Geçmişi okuyabilirsin."
@@ -51,13 +61,13 @@ public class ChatUi {
         scrollDown(sv);
 
         // giriş alanı
-        final EditText in = Ui.et(a, "Mesajını yaz…", false);
+        final EditText in = Ui.et(a, ui == null ? "Mesajını yaz…" : ui[0], false);
         in.setSingleLine(false);
         in.setMaxLines(4);
         if (sttLang != null) page.addView(SpeechBox.build(a, in, sttLang));
         LinearLayout bar = Ui.row(a);
         bar.setPadding(0, Ui.dp(a, 6), 0, 0);
-        final android.widget.Button send = Ui.btn(a, "Gönder", Ui.ACC, null);
+        final android.widget.Button send = Ui.btn(a, ui == null ? "Gönder" : ui[1], Ui.ACC, null);
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         il.rightMargin = Ui.dp(a, 8);
         bar.addView(in, il);
@@ -69,10 +79,10 @@ public class ChatUi {
             @Override
             public void run() {
                 waiting[0] = true;
-                final TextView typing = Ui.tv(a, "…yazıyor", 13, Ui.SUB, false);
+                final TextView typing = Ui.tv(a, ui == null ? "…yazıyor" : ui[2], 13, Ui.SUB, false);
                 list.addView(typing);
                 scrollDown(sv);
-                a.aiChat(sys.get(), history(a, key, sid), 1200, null, (txt, err) -> {
+                a.aiChat(sys.get(), withSuffix(history(a, key, sid), suffix), 1200, null, (txt, err) -> {
                     list.removeView(typing);
                     waiting[0] = false;
                     if (txt == null || txt.isEmpty()) return;
@@ -104,6 +114,18 @@ public class ChatUi {
             Sessions.addMsg(a, key, sid, "user", opening, true);
             ask.run();
         }
+    }
+
+    /** Son kullanıcı mesajının sonuna gizli bir hatırlatma ekler (dili korumak için). */
+    static JSONArray withSuffix(JSONArray h, String suffix) {
+        if (suffix == null || suffix.isEmpty() || h.length() == 0) return h;
+        try {
+            JSONObject last = h.getJSONObject(h.length() - 1);
+            if ("user".equals(last.optString("role"))) last.put("content", last.optString("content") + "\n\n[" + suffix + "]");
+        } catch (Exception e) {
+            // olduğu gibi gönder
+        }
+        return h;
     }
 
     static void scrollDown(final ScrollView sv) {

@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     LinearLayout nav;
     TextView[] navBtns = new TextView[5];
     boolean noNav = false;
+    boolean fromAlarm = false;
     View overlay, busyView;
     TextView busyTxt;
     int tab = 0;
@@ -233,6 +234,10 @@ public class MainActivity extends Activity {
 
     void handleIntent(Intent i) {
         if (i == null) return;
+        if (i.getBooleanExtra("alarm", false)) {
+            fromAlarm = true;
+            i.removeExtra("alarm");
+        }
         if (i.hasExtra("text")) {
             String c = i.getStringExtra("cat");
             showQuote(c == null || c.isEmpty() ? 'b' : c.charAt(0), i.getStringExtra("text"),
@@ -773,6 +778,11 @@ public class MainActivity extends Activity {
             }
             root.removeView(overlay);
             overlay = null;
+            // uyarıyla kendiliğinden açıldıysa Kapat'a basınca uygulama arka plana iner
+            if (fromAlarm) {
+                fromAlarm = false;
+                moveTaskToBack(true);
+            }
         }
     }
 

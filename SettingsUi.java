@@ -72,8 +72,31 @@ public class SettingsUi {
                 a.toast("Telefon ayarlarından pil kısıtlamasını kapat.");
             }
         }));
-        b.addView(Ui.toggle(a, "Uyarı gelince tam ekran aç (ekran kapalıyken)", "1".equals(Store.get(a, "fullscreen", "0")),
+        b.addView(Ui.toggle(a, "Uyarı gelince duvar kağıdı + söz tüm ekranı kaplasın", "1".equals(Store.get(a, "fullscreen", "1")),
                 on -> Store.put(a, "fullscreen", on ? "1" : "0")));
+        b.addView(note(a, "Telefon kilitliyken ya da ekran kapalıyken uyarı otomatik tam ekran açılır. Telefonu kullanırken de direkt açılması için aşağıdaki izin gerekir. "
+                + "Ekran sen 'Kapat'a basana kadar açık kalır."));
+        Ui.add(b, Ui.btn(a, Notifier.canOverlay(a) ? "✅ Diğer uygulamaların üstünde gösterme: açık" : "Diğer uygulamaların üstünde göster iznini ver", Ui.ACC, v -> {
+            try {
+                a.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.getPackageName())));
+            } catch (Exception e) {
+                a.toast("Ayarlar > Uygulamalar > Hatırlatıcı Koç > Diğer uygulamaların üzerinde göster");
+            }
+        }));
+        if (Build.VERSION.SDK_INT >= 34) {
+            Ui.add(b, Ui.btn(a, "Tam ekran bildirim iznini kontrol et", Ui.CARD2, v -> {
+                android.app.NotificationManager nmg = (android.app.NotificationManager) a.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nmg.canUseFullScreenIntent()) {
+                    a.toast("Tam ekran bildirim izni açık ✅");
+                } else {
+                    try {
+                        a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + a.getPackageName())));
+                    } catch (Exception e) {
+                        a.toast("Ayarlar > Uygulamalar > Hatırlatıcı Koç > Tam ekran bildirimler");
+                    }
+                }
+            }));
+        }
         Ui.add(b, Ui.btn(a, "🔔 Test bildirimi gönder", Ui.ACC, v -> {
             Task t = new Task();
             t.id = "test";

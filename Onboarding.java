@@ -70,6 +70,13 @@ public class Onboarding {
                     a.toast("Bu Android sürümünde ek izin gerekmiyor ✅");
                 }
             }));
+            Ui.add(pg, Ui.btn(a, "🖼 Uyarı tüm ekranı kaplasın: izni ver", Ui.CARD2, v -> {
+                try {
+                    a.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + a.getPackageName())));
+                } catch (Exception e) {
+                    a.toast("Ayarlar > Uygulamalar > Hatırlatıcı Koç > Diğer uygulamaların üzerinde göster");
+                }
+            }));
             Ui.add(pg, Ui.btn(a, "Devam →", Ui.ACC, v -> show(a, 2)));
         } else {
             LinearLayout pg = a.pageCol("Son adım", () -> show(a, 1));
