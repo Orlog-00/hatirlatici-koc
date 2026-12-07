@@ -25,6 +25,18 @@ public class Progress {
         return (t + TimeZone.getDefault().getOffset(t)) / 86400000L;
     }
 
+    /** Yerel saatle bugünün başlangıcı (ms). */
+    public static long todayStart() {
+        long t = System.currentTimeMillis();
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(t);
+        c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        c.set(java.util.Calendar.MINUTE, 0);
+        c.set(java.util.Calendar.SECOND, 0);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+
     public static long today() {
         return day(System.currentTimeMillis());
     }
@@ -55,7 +67,7 @@ public class Progress {
         mark(c);
     }
 
-    static Set<Long> loadDays(Context c) {
+    public static Set<Long> loadDays(Context c) {
         Set<Long> s = new HashSet<>();
         String d = Store.get(c, DAYS, "");
         if (!d.isEmpty()) {
@@ -85,17 +97,34 @@ public class Progress {
         return loadDays(c).contains(today());
     }
 
-    /** Bugün dahil (ya da bugün henüz yoksa dünden başlayarak) üst üste aktif gün sayısı. */
-    public static int streak(Context c) {
+    /** Seri koruma hakkı: her 7 aktif günde 1, en fazla 2. Tek günlük boşlukları affeder. */
+    public static int freezeBudget(Context c) {
+        return Math.min(2, loadDays(c).size() / 7);
+    }
+
+    /** {seri, kalan seri koruma hakkı}. Bugün henüz yapılmadıysa dünden geriye sayar; tek günlük boşluk koruma hakkıyla geçilir. */
+    public static int[] streakInfo(Context c) {
         Set<Long> s = loadDays(c);
         long d = today();
         if (!s.contains(d)) d--;
+        int budget = Math.min(2, s.size() / 7);
         int n = 0;
-        while (s.contains(d)) {
-            n++;
-            d--;
+        while (true) {
+            if (s.contains(d)) {
+                n++;
+                d--;
+            } else if (budget > 0 && s.contains(d - 1)) {
+                budget--;
+                d--;
+            } else {
+                break;
+            }
         }
-        return n;
+        return new int[]{n, budget};
+    }
+
+    public static int streak(Context c) {
+        return streakInfo(c)[0];
     }
 
     public static int bestStreak(Context c) {
@@ -185,6 +214,10 @@ public class Progress {
         l.add(b("🌟", "30 gün", "30 gün üst üste aktif ol", best, 30));
         l.add(b("📘", "Öğrenci", "İlk dil dersini bitir", ls, 1));
         l.add(b("🌍", "Dil sevdalısı", "25 dil dersi/sınavı çöz", ls, 25));
+        int fm = focusMinutes(c, 0);
+        l.add(b("⏱", "Odaklı", "Toplam 100 dk odak yap", fm, 100));
+        l.add(b("🧠", "Derin odak", "Toplam 500 dk odak yap", fm, 500));
+        l.add(b("🌙", "Kendini tanıyan", "7 gün sonu notu yaz", Store.arr(c, REFL).length(), 7));
         l.add(b("🧭", "Kariyer yolcusu", "İlk ilerleme kaydını ekle", en, 1));
         l.add(b("📈", "Kararlı", "10 ilerleme kaydı ekle", en, 10));
         return l;
@@ -194,6 +227,114 @@ public class Progress {
         int n = 0;
         for (Badge x : badges(c)) if (x.earned) n++;
         return n;
+    }
+
+    // ------------------------------------------------------------ odak kayıtları, gün sonu notları, XP, seviye
+
+    static final String FOCUS = "focus_log", REFL = "reflections";
+
+    public static void addFocus(Context c, int minutes) {
+        try {
+            JSONArray a = Store.arr(c, FOCUS);
+            JSONObject o = new JSONObject();
+            o.put("ts", System.currentTimeMillis());
+            o.put("min", minutes);
+            a.put(o);
+            Store.putArr(c, FOCUS, a);
+            mark(c);
+        } catch (Exception e) {
+            // yoksay
+        }
+    }
+
+    public static int focusMinutes(Context c, long sinceMs) {
+        JSONArray a = Store.arr(c, FOCUS);
+        int n = 0;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && o.optLong("ts") >= sinceMs) n += o.optInt("min");
+        }
+        return n;
+    }
+
+    public static boolean reflectedToday(Context c) {
+        JSONArray a = Store.arr(c, REFL);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && day(o.optLong("ts")) == today()) return true;
+        }
+        return false;
+    }
+
+    public static void addReflection(Context c, int mood, String note) {
+        try {
+            JSONArray a = Store.arr(c, REFL);
+            JSONObject o = new JSONObject();
+            o.put("ts", System.currentTimeMillis());
+            o.put("mood", mood);
+            o.put("note", note);
+            a.put(o);
+            Store.putArr(c, REFL, a);
+            mark(c);
+        } catch (Exception e) {
+            // yoksay
+        }
+    }
+
+    /** Toplam deneyim puanı: görev 10, ders puanı, odak dakikası, ilerleme kaydı 15, gün sonu notu 5. */
+    public static int xp(Context c) {
+        int x = tasksDoneTotal(c) * 10;
+        JSONArray ls = Store.arr(c, LangUi.LESSONS);
+        for (int i = 0; i < ls.length(); i++) {
+            JSONObject o = ls.optJSONObject(i);
+            if (o != null) x += o.optInt("xp");
+        }
+        x += focusMinutes(c, 0);
+        x += entriesTotal(c) * 15;
+        x += Store.arr(c, REFL).length() * 5;
+        return x;
+    }
+
+    public static int level(int xp) {
+        return (int) Math.floor(Math.sqrt(xp / 25.0)) + 1;
+    }
+
+    public static int levelStart(int lvl) {
+        return 25 * (lvl - 1) * (lvl - 1);
+    }
+
+    static final String[] RANKS = {"Çaylak", "Acemi", "Çırak", "Gayretli", "Azimli", "Kararlı", "Usta", "Üstat", "Efsane", "Titan"};
+
+    public static String rank(int lvl) {
+        return RANKS[Math.max(0, Math.min(RANKS.length - 1, (lvl - 1) / 2))];
+    }
+
+    /** Bu haftaki (son 7 gün) sayılar: {görev, ders, odak dk, ilerleme kaydı, gün sonu notu, aktif gün}. */
+    public static int[] weekStats(Context c) {
+        long since = System.currentTimeMillis() - 7L * 86400000L;
+        int t = 0;
+        for (Task x : Store.tasks(c)) if (x.completed && x.completedAt >= since) t++;
+        int l = 0;
+        JSONArray ls = Store.arr(c, LangUi.LESSONS);
+        for (int i = 0; i < ls.length(); i++) {
+            JSONObject o = ls.optJSONObject(i);
+            if (o != null && o.optLong("ts") >= since) l++;
+        }
+        int e = 0;
+        JSONArray es = Store.arr(c, CoachUi.ENTRIES);
+        for (int i = 0; i < es.length(); i++) {
+            JSONObject o = es.optJSONObject(i);
+            if (o != null && o.optLong("ts") >= since) e++;
+        }
+        int r = 0;
+        JSONArray rs = Store.arr(c, REFL);
+        for (int i = 0; i < rs.length(); i++) {
+            JSONObject o = rs.optJSONObject(i);
+            if (o != null && o.optLong("ts") >= since) r++;
+        }
+        int act = 0;
+        for (boolean b : last7(c)) if (b) act++;
+        return new int[]{t, l, focusMinutes(c, since), e, r, act};
     }
 
     /** Görevi tamamlanmış yapar (alarmı iptal eder, seriyi işler). */

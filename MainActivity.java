@@ -245,6 +245,13 @@ public class MainActivity extends Activity {
                     i.getLongExtra("seed", System.nanoTime()), i.getBooleanExtra("anim", false),
                     i.getStringExtra("uri"), i.getIntExtra("theme", -1));
             i.removeExtra("text");
+        } else if (i.hasExtra("open")) {
+            String o = i.getStringExtra("open");
+            i.removeExtra("open");
+            i.removeExtra("tab");
+            showTab(0);
+            if ("weekly".equals(o)) WeeklyUi.show(this);
+            else if ("focus".equals(o)) Focus.show(this);
         } else if (i.hasExtra("tab")) {
             showTab(i.getIntExtra("tab", 0));
             i.removeExtra("tab");
@@ -271,6 +278,7 @@ public class MainActivity extends Activity {
 
     void setBody(View v) {
         Ui.resetSections();
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (curBody != null) bodyHost.removeView(curBody);
         curBody = v;
         bodyHost.addView(v, 0, new FrameLayout.LayoutParams(-1, -1));

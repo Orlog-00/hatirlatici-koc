@@ -31,10 +31,6 @@ public class DailyReceiver extends BroadcastReceiver {
 
     public static void schedule(Context c) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-        if (!"1".equals(Store.get(c, "lang_remind", "1")) || !Progress.hasActiveLang(c)) {
-            am.cancel(pi(c));
-            return;
-        }
         Calendar t = Calendar.getInstance();
         t.set(Calendar.HOUR_OF_DAY, hour(c));
         t.set(Calendar.MINUTE, 0);
@@ -44,28 +40,54 @@ public class DailyReceiver extends BroadcastReceiver {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t.getTimeInMillis(), pi(c));
     }
 
+    static void post(Context c, NotificationManager nm, int id, int tab, String open, String title, String body) {
+        Intent i = Notifier.openRaw(c, 'b', null, null, 0, false, null, -1, tab, false);
+        if (open != null) i.putExtra("open", open);
+        PendingIntent p = PendingIntent.getActivity(c, 7800 + id % 100, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(id, new Notification.Builder(c, "daily")
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setContentIntent(p)
+                .setAutoCancel(true)
+                .build());
+    }
+
     @Override
     public void onReceive(Context c, Intent intent) {
         try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.createNotificationChannel(new NotificationChannel("daily", "Günlük hatırlatmalar", NotificationManager.IMPORTANCE_DEFAULT));
+            int st = Progress.streak(c);
+            boolean sent = false;
             if ("1".equals(Store.get(c, "lang_remind", "1")) && Progress.hasActiveLang(c)) {
                 int left = Progress.langGoal(c) - Progress.lessonsToday(c);
                 if (left > 0) {
-                    NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-                    nm.createNotificationChannel(new NotificationChannel("daily", "Günlük dil hedefi", NotificationManager.IMPORTANCE_DEFAULT));
-                    int st = Progress.streak(c);
-                    String body = left + " ders/alıştırma kaldı." + (st > 0 ? " 🔥 " + st + " günlük serin bozulmasın!" : " Bugün başla, seri kur!");
-                    Intent open = new Intent(c, MainActivity.class);
-                    open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                    open.putExtra("tab", 3);
-                    PendingIntent p = PendingIntent.getActivity(c, 7792, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                    nm.notify(ID, new Notification.Builder(c, "daily")
-                            .setSmallIcon(R.drawable.ic_notif)
-                            .setContentTitle("🌍 Bugünkü dil hedefin")
-                            .setContentText(body)
-                            .setContentIntent(p)
-                            .setAutoCancel(true)
-                            .build());
+                    post(c, nm, ID, 3, null, "🌍 Bugünkü dil hedefin",
+                            left + " ders/alıştırma kaldı." + (st > 0 ? " 🔥 " + st + " günlük serin bozulmasın!" : " Bugün başla, seri kur!"));
+                    sent = true;
                 }
+            }
+            if (!sent && st >= 2 && !Progress.activeToday(c)) {
+                post(c, nm, 7796, 0, null, "🔥 " + st + " günlük serin tehlikede",
+                        "Bugün küçük bir görev bitir ya da 5 dakikalık bir ders çöz, seri devam etsin.");
+            }
+            if (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
+                post(c, nm, 7797, 0, "weekly", "📊 Haftalık özetin hazır",
+                        "Bu hafta kaç görev bitirdin, ne kadar odaklandın? Dokun ve gör.");
+            }
+            long last = 0;
+            try {
+                last = Long.parseLong(Store.get(c, "bak_remind", "0"));
+            } catch (Exception e) {
+                // 0
+            }
+            if (Store.get(c, "backup_uri", "").isEmpty() && "1".equals(Store.get(c, "onboarded", "0"))
+                    && System.currentTimeMillis() - last > 7L * 86400000L) {
+                Store.put(c, "bak_remind", String.valueOf(System.currentTimeMillis()));
+                post(c, nm, 7798, 4, null, "💾 Verilerini yedekle",
+                        "Yedek dosyası seçmedin. Uygulamayı silersen görevlerin ve serin gider. Ayarlar > Yedekleme.");
             }
         } catch (Exception e) {
             // yoksay

@@ -10,8 +10,8 @@ android {
         applicationId "com.koc.hatirlatici"
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName "3.3"
+        versionCode 8
+        versionName "3.5"
     }
 
     // Sabit imza anahtarı: sonraki sürümler eskisinin üstüne (verilerini silmeden) kurulabilir.
@@ -41,10 +41,10 @@ android {
 // derleme sırasında buradan otomatik doğru klasöre kopyalanır; build.yml değişmese de çalışır.
 def genRes = new File(layout.buildDirectory.get().asFile, 'genres')
 genRes.deleteDir()
-[['w_', 'xml'], ['l_', 'layout']].each { pair ->
+[['w_', 'xml', '.xml'], ['l_', 'layout', '.xml'], ['d_', 'raw', '.json']].each { pair ->
     def files = rootProject.projectDir.listFiles()
     if (files != null) {
-        files.findAll { it.isFile() && it.name.startsWith(pair[0]) && it.name.endsWith('.xml') }.each { f ->
+        files.findAll { it.isFile() && it.name.startsWith(pair[0]) && it.name.endsWith(pair[2]) }.each { f ->
             def d = new File(genRes, pair[1])
             d.mkdirs()
             new File(d, f.name).bytes = f.bytes

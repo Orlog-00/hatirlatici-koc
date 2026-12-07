@@ -67,6 +67,7 @@ public class TasksUi {
         });
         sr.addView(sp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         pg.addView(sr);
+        Ui.add(pg, Ui.btn(a, "⚡ Hazır görevler (su, spor, kitap…)", Ui.CARD2, v -> Templates.show(a)));
 
         if (all.isEmpty()) {
             LinearLayout e = Ui.card(a);
