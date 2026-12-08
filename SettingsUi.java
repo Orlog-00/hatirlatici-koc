@@ -25,6 +25,7 @@ public class SettingsUi {
     public static void show(final MainActivity a) {
         LinearLayout pg = a.pageCol("Ayarlar", null);
 
+        AccountUi.settings(a, Ui.section(a, pg, "set_acct", "👤 Hesap", AccountUi.sub(a)));
         notif(a, Ui.section(a, pg, "set_notif", "🔔 Bildirim ve alarm", "İzinler, tam ekran uyarı, test"));
         wallpaper(a, Ui.section(a, pg, "set_wp", "🖼 Arka plan / duvar kağıdı", "Hareketli temalar, kendi dosyaların, internetten indir"));
         look(a, Ui.section(a, pg, "set_look", "🎨 Görünüm ve günlük hedefler", "Vurgu rengi, dil hedefi, widget"));

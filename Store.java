@@ -11,7 +11,7 @@ import java.util.List;
 /** Tüm veriler telefonda kalıcı saklanır; ayrıca (seçilirse) yedek dosyasına otomatik yazılır. */
 public class Store {
     static SharedPreferences p(Context c) {
-        return c.getApplicationContext().getSharedPreferences("koc", Context.MODE_PRIVATE);
+        return c.getApplicationContext().getSharedPreferences(Acct.prefName(c), Context.MODE_PRIVATE);
     }
 
     public static List<Task> tasks(Context c) {
@@ -47,7 +47,7 @@ public class Store {
 
     public static void put(Context c, String k, String v) {
         p(c).edit().putString(k, v).commit();
-        if (!k.equals("deck") && !k.equals("apikey") && !k.equals("backup_uri") && !k.equals("backup_time")) {
+        if (!k.equals("deck") && !k.equals("apikey") && !k.equals("backup_uri") && !k.equals("backup_time") && !k.equals("cloud_ts")) {
             Backup.auto(c);
         }
     }

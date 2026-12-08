@@ -17,7 +17,7 @@ import java.util.Map;
  * Uygulama silinse bile dosya telefonda kalır; yeniden kurunca "Yedekten geri yükle" ile her şey döner.
  */
 public class Backup {
-    static final String[] SKIP = {"apikey", "deck", "backup_uri", "backup_time"};
+    static final String[] SKIP = {"apikey", "deck", "backup_uri", "backup_time", "cloud_ts"};
     static final String APP = "hatirlatici-koc";
 
     static boolean skip(String k) {
@@ -83,6 +83,7 @@ public class Backup {
 
     /** Yedek dosyası seçilmişse her değişiklikte otomatik güncellenir. */
     public static void auto(Context c) {
+        Acct.pushSoon(c);
         String u = Store.p(c).getString("backup_uri", "");
         if (u.isEmpty()) return;
         if (writeTo(c, Uri.parse(u))) {

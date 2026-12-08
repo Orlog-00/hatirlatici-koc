@@ -10,8 +10,8 @@ android {
         applicationId "com.koc.hatirlatici"
         minSdk 26
         targetSdk 34
-        versionCode 8
-        versionName "3.5"
+        versionCode 9
+        versionName "3.6"
     }
 
     // Sabit imza anahtarı: sonraki sürümler eskisinin üstüne (verilerini silmeden) kurulabilir.
